@@ -22,7 +22,9 @@ import {
   fetchNotifications,
   markAllNotificationsRead,
   markNotificationRead,
+  markNotificationUnread,
 } from "./api";
+import { NotificationDetailDialog } from "./notification-detail-dialog";
 import { NotificationRow } from "./notification-row";
 
 const queryKey = ["admin-notifications"] as const;
@@ -32,6 +34,8 @@ export function NotificationsPopover() {
   const router = useRouter();
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
+  const [selectedNotification, setSelectedNotification] = useState<AdminNotification | null>(null);
+
   const query = useQuery({
     queryKey,
     queryFn: ({ signal }) => fetchNotifications(signal),
@@ -67,6 +71,38 @@ export function NotificationsPopover() {
             }
           : current,
       );
+      if (selectedNotification?.id === id) {
+        setSelectedNotification((prev) => (prev ? { ...prev, read: true } : null));
+      }
+    },
+    onError: (error) => {
+      toast.error(getUserMessage(error));
+      void queryClient.invalidateQueries({ queryKey });
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["admin-notifications-page"] });
+    },
+  });
+
+  const markUnread = useMutation({
+    mutationFn: markNotificationUnread,
+    onMutate: (id) => {
+      queryClient.setQueryData<{
+        rows: AdminNotification[];
+        total: number;
+        unread: number;
+      }>(queryKey, (current) =>
+        current
+          ? {
+              ...current,
+              rows: current.rows.map((n) => (n.id === id ? { ...n, read: false } : n)),
+              unread: current.unread + 1,
+            }
+          : current,
+      );
+      if (selectedNotification?.id === id) {
+        setSelectedNotification((prev) => (prev ? { ...prev, read: false } : null));
+      }
     },
     onError: (error) => {
       toast.error(getUserMessage(error));
@@ -79,7 +115,23 @@ export function NotificationsPopover() {
 
   const markAll = useMutation({
     mutationFn: markAllNotificationsRead,
+    onMutate: () => {
+      queryClient.setQueryData<{
+        rows: AdminNotification[];
+        total: number;
+        unread: number;
+      }>(queryKey, (current) =>
+        current
+          ? {
+              ...current,
+              rows: current.rows.map((n) => ({ ...n, read: true })),
+              unread: 0,
+            }
+          : current,
+      );
+    },
     onSuccess: () => {
+      toast.success("All notifications marked as read");
       void queryClient.invalidateQueries({ queryKey });
       void queryClient.invalidateQueries({ queryKey: ["admin-notifications-page"] });
     },
@@ -87,117 +139,138 @@ export function NotificationsPopover() {
   });
 
   /**
-   * Opening a notification marks it read and goes where it points.
-   *
-   * Marking happens either way: the admin has now seen it, and leaving it unread
-   * because it had nowhere to go means the badge never clears for exactly the
-   * notifications nobody can act on.
+   * Opening a notification opens the detail dialog and marks it read if unread.
    */
-  function activate(notification: AdminNotification, href: Route | null) {
-    if (!notification.read) markOne.mutate(notification.id);
-    if (href) {
-      setOpen(false);
-      router.push(href);
+  function activate(notification: AdminNotification, _href: Route | null) {
+    if (!notification.read) {
+      markOne.mutate(notification.id);
     }
+    setOpen(false);
+    setSelectedNotification(notification);
   }
 
   return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <Button variant="ghost" size="icon" className="relative" data-tour="notifications">
-          <BellIcon aria-hidden />
-          <span className="sr-only">Notifications{unread > 0 ? `, ${unread} unread` : ""}</span>
-          {unread > 0 && (
-            <span
-              aria-hidden
-              className="absolute top-1.5 right-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-semibold text-primary-foreground"
-            >
-              {unread > 9 ? "9+" : unread}
-            </span>
-          )}
-        </Button>
-      </PopoverTrigger>
-      <PopoverContent align="end" className="w-96 max-w-[calc(100vw-1rem)] p-0">
-        <div className="flex items-center justify-between gap-2 border-b px-3 py-2">
-          <p className="text-sm font-medium">
-            Notifications
+    <>
+      <Popover open={open} onOpenChange={setOpen}>
+        <PopoverTrigger asChild>
+          <Button variant="ghost" size="icon" className="relative" data-tour="notifications">
+            <BellIcon aria-hidden />
+            <span className="sr-only">Notifications{unread > 0 ? `, ${unread} unread` : ""}</span>
             {unread > 0 && (
-              <span className="ml-1.5 font-normal text-muted-foreground">{unread} unread</span>
+              <span
+                aria-hidden
+                className="absolute top-1.5 right-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-semibold text-primary-foreground"
+              >
+                {unread > 9 ? "9+" : unread}
+              </span>
             )}
-          </p>
-          <Button
-            variant="ghost"
-            size="sm"
-            className="h-7 text-xs"
-            onClick={() => {
-              markAll.mutate();
-            }}
-            disabled={unread === 0 || markAll.isPending}
-          >
-            Mark all read
           </Button>
-        </div>
-        {query.isPending && (
-          <div className="grid gap-3 p-3">
-            {[0, 1, 2].map((i) => (
-              <Skeleton key={i} className="h-10" />
-            ))}
+        </PopoverTrigger>
+        <PopoverContent align="end" className="w-96 max-w-[calc(100vw-1rem)] p-0 overflow-hidden">
+          <div className="flex items-center justify-between gap-2 border-b px-3 py-2">
+            <p className="text-sm font-medium">
+              Notifications
+              {unread > 0 && (
+                <span className="ml-1.5 font-normal text-muted-foreground">{unread} unread</span>
+              )}
+            </p>
+            <Button
+              variant="ghost"
+              size="sm"
+              className="h-7 text-xs"
+              onClick={() => {
+                markAll.mutate();
+              }}
+              disabled={unread === 0 || markAll.isPending}
+            >
+              Mark all read
+            </Button>
           </div>
-        )}
-        {query.isError && (
-          <ErrorState
-            error={query.error}
-            subject="notifications"
-            onRetry={() => void query.refetch()}
-            className="py-6"
-          />
-        )}
-        {query.isSuccess && items.length === 0 && (
-          <EmptyState
-            icon={BellIcon}
-            title="You're all caught up"
-            description="System events such as failed payouts and security alerts appear here."
-            className="py-8"
-          />
-        )}
-        {items.length > 0 && (
-          <ul className="max-h-96 divide-y overflow-y-auto">
-            {items.map((notification) => (
-              <li key={notification.id}>
-                <NotificationRow notification={notification} onActivate={activate} />
-              </li>
-            ))}
-          </ul>
-        )}
-        {/*
-          Always present, even on an empty inbox: the full list is also where
-          read history lives, and "nothing unread" is not the same as "nothing
-          ever happened". The count tells the admin whether the bell is showing
-          them everything or only the newest page.
-        */}
-        <div className="flex items-center justify-between gap-2 border-t px-3 py-2">
-          <span className="text-xs text-muted-foreground">
-            {total > items.length
-              ? `Showing the newest ${items.length} of ${total}`
-              : "All notifications are shown"}
-          </span>
-          <Button
-            asChild
-            variant="link"
-            size="sm"
-            className="h-auto p-0 text-xs"
-            onClick={() => {
-              setOpen(false);
-            }}
-          >
-            <Link href="/notifications">
-              View all
-              <ArrowRightIcon aria-hidden />
-            </Link>
-          </Button>
-        </div>
-      </PopoverContent>
-    </Popover>
+          {query.isPending && (
+            <div className="grid gap-3 p-3">
+              {[0, 1, 2].map((i) => (
+                <Skeleton key={i} className="h-10" />
+              ))}
+            </div>
+          )}
+          {query.isError && (
+            <ErrorState
+              error={query.error}
+              subject="notifications"
+              onRetry={() => void query.refetch()}
+              className="py-6"
+            />
+          )}
+          {query.isSuccess && items.length === 0 && (
+            <EmptyState
+              icon={BellIcon}
+              title="You're all caught up"
+              description="System events such as failed payouts and security alerts appear here."
+              className="py-8"
+            />
+          )}
+          {items.length > 0 && (
+            <ul className="max-h-96 divide-y overflow-y-auto overflow-x-hidden">
+              {items.map((notification) => (
+                <li key={notification.id}>
+                  <NotificationRow
+                    notification={notification}
+                    onActivate={activate}
+                    onMarkRead={(id) => markOne.mutate(id)}
+                  />
+                </li>
+              ))}
+            </ul>
+          )}
+          {/*
+            Always present, even on an empty inbox: the full list is also where
+            read history lives, and "nothing unread" is not the same as "nothing
+            ever happened". The count tells the admin whether the bell is showing
+            them everything or only the newest page.
+          */}
+          <div className="flex items-center justify-between gap-2 border-t px-3 py-2">
+            <span className="text-xs text-muted-foreground">
+              {total > items.length
+                ? `Showing the newest ${items.length} of ${total}`
+                : "All notifications are shown"}
+            </span>
+            <Button
+              asChild
+              variant="link"
+              size="sm"
+              className="h-auto p-0 text-xs"
+              onClick={() => {
+                setOpen(false);
+              }}
+            >
+              <Link href="/notifications">
+                View all
+                <ArrowRightIcon aria-hidden />
+              </Link>
+            </Button>
+          </div>
+        </PopoverContent>
+      </Popover>
+
+      <NotificationDetailDialog
+        notification={selectedNotification}
+        open={selectedNotification !== null}
+        onOpenChange={(next) => {
+          if (!next) setSelectedNotification(null);
+        }}
+        onToggleRead={(n) => {
+          if (n.read) {
+            markUnread.mutate(n.id);
+          } else {
+            markOne.mutate(n.id);
+          }
+        }}
+        onNavigate={(href) => {
+          setSelectedNotification(null);
+          router.push(href);
+        }}
+      />
+    </>
   );
 }
 

@@ -98,6 +98,10 @@ export function markNotificationRead(id: string) {
   return adminApi.patch(`${base}/read/${encodeURIComponent(id)}`);
 }
 
+export function markNotificationUnread(id: string) {
+  return adminApi.patch(`${base}/unread/${encodeURIComponent(id)}`);
+}
+
 export function markAllNotificationsRead() {
   return adminApi.patch(`${base}/read-all`);
 }

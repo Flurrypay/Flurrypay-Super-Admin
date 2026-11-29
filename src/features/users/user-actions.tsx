@@ -157,20 +157,20 @@ const ACTIONS: Record<ActionId, ActionSpec> = {
     done: "Third-party deposits allowed",
   },
   restrictThirdParty: {
-    label: "Restrict deposits to matching name",
+    label: "Disallow third-party deposits",
     icon: ShieldAlertIcon,
     impact:
-      "Inbound deposits will only be accepted from bank accounts in the customer's legal name. Mismatched deposits will be held.",
-    confirmLabel: "Restrict deposits",
-    tone: "default",
+      "The customer will no longer be allowed to fund from third-party bank accounts. Inbound deposits must match their legal name.",
+    confirmLabel: "Disallow third-party",
+    tone: "danger",
     reason: {
       required: false,
       minLength: 3,
-      hint: "Optional reason for enforcing strict name matching.",
+      hint: "Optional reason for disallowing third-party deposits.",
     },
     run: (id, { reason, twoFACode }) =>
       setUserThirdPartyDeposits(id, false, reason, { twoFACode: twoFACode ?? "" }),
-    done: "Deposits restricted to matching name",
+    done: "Third-party deposits disallowed",
   },
 };
 

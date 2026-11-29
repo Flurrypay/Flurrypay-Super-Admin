@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  CheckIcon,
   CircleAlertIcon,
   CircleCheckIcon,
   ExternalLinkIcon,
@@ -39,21 +40,24 @@ interface Props {
   notification: AdminNotification;
   /** Called with the resolved console route, or null when it points nowhere. */
   onActivate: (notification: AdminNotification, href: Route | null) => void;
+  /** Optional inline action to mark single notification as read */
+  onMarkRead?: (id: string) => void;
   /** The full-page list shows the whole body; the bell clamps it. */
   expanded?: boolean;
 }
 
 /**
- * One notification, as a button.
+ * One notification, as a clickable row.
  *
- * A button rather than a Link even when it has a target: activating it both
- * marks it read and navigates, and the navigation is conditional on the target
- * resolving. Wrapping an `<a>` whose href may be null in a click handler that
- * sometimes preventDefaults is the version of this with two ways to behave.
- * Keyboard and screen-reader users get the same single control either way, and
- * the destination is named in the accessible label rather than left to the icon.
+ * Activating it opens the full notification details dialog (and marks it read if unread).
+ * If unread, an inline checkmark button allows marking it read directly in one click.
  */
-export function NotificationRow({ notification, onActivate, expanded = false }: Props) {
+export function NotificationRow({
+  notification,
+  onActivate,
+  onMarkRead,
+  expanded = false,
+}: Props) {
   const { icon: Icon, className } = TYPE_ICON[notification.type];
   const href = notificationTarget(notification);
   const targetLabel = notification.entityType
@@ -61,38 +65,49 @@ export function NotificationRow({ notification, onActivate, expanded = false }: 
     : "Open";
 
   return (
-    <button
-      type="button"
+    <div
+      role="button"
+      tabIndex={0}
       className={cn(
-        "flex w-full gap-2.5 px-3 py-2.5 text-left transition-colors hover:bg-muted/60",
+        "group flex w-full min-w-0 max-w-full items-start gap-2.5 px-3 py-2.5 text-left transition-colors hover:bg-muted/60 cursor-pointer overflow-hidden",
         !notification.read && "bg-accent/30",
-        href && "cursor-pointer",
       )}
-      aria-label={
-        href ? `${notification.title}. ${targetLabel}.` : `${notification.title}. Mark as read.`
-      }
+      aria-label={`${notification.title}. View details.`}
       onClick={() => {
         onActivate(notification, href);
       }}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          onActivate(notification, href);
+        }
+      }}
     >
       <Icon className={cn("mt-0.5 size-4 shrink-0", className)} aria-hidden />
-      <span className="grid min-w-0 flex-1 gap-0.5">
+      <span className="grid min-w-0 flex-1 gap-0.5 overflow-hidden">
         <span className="flex items-center gap-2 text-sm font-medium">
-          <span className={cn("min-w-0", expanded ? "break-words" : "truncate")}>
+          <span
+            className={cn(
+              "min-w-0 break-words [word-break:break-word]",
+              expanded ? "" : "truncate",
+            )}
+          >
             {notification.title}
           </span>
           {notification.priority === "high" && <Badge tone="danger">High</Badge>}
-          {!notification.read && <span className="sr-only">(unread)</span>}
+          {!notification.read && (
+            <span className="size-1.5 shrink-0 rounded-full bg-primary" aria-label="Unread" />
+          )}
         </span>
         <span
           className={cn(
-            "text-xs whitespace-pre-line text-muted-foreground",
-            expanded ? "break-words" : "line-clamp-2",
+            "text-xs text-muted-foreground whitespace-pre-line break-words [word-break:break-word]",
+            expanded ? "" : "line-clamp-2",
           )}
         >
           {notification.body}
         </span>
-        <span className="flex items-center gap-2 text-xs text-muted-foreground">
+        <span className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
           <DateTime value={notification.createdAt} format="relative" />
           {href && (
             <span className="flex items-center gap-1 text-foreground">
@@ -102,6 +117,21 @@ export function NotificationRow({ notification, onActivate, expanded = false }: 
           )}
         </span>
       </span>
-    </button>
+
+      {!notification.read && onMarkRead && (
+        <button
+          type="button"
+          className="self-center shrink-0 rounded-md p-1.5 text-muted-foreground hover:bg-background hover:text-foreground hover:shadow-xs transition-colors"
+          title="Mark as read"
+          aria-label="Mark as read"
+          onClick={(e) => {
+            e.stopPropagation();
+            onMarkRead(notification.id);
+          }}
+        >
+          <CheckIcon className="size-4" aria-hidden />
+        </button>
+      )}
+    </div>
   );
 }

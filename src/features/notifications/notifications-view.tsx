@@ -5,6 +5,7 @@ import { BellIcon, CheckCheckIcon } from "lucide-react";
 import type { Route } from "next";
 import { useRouter } from "next/navigation";
 import { parseAsBoolean, parseAsInteger, useQueryStates } from "nuqs";
+import { useState } from "react";
 import { toast } from "sonner";
 
 import { Pagination } from "@/components/data-table/pagination";
@@ -21,7 +22,9 @@ import {
   fetchNotificationPage,
   markAllNotificationsRead,
   markNotificationRead,
+  markNotificationUnread,
 } from "./api";
+import { NotificationDetailDialog } from "./notification-detail-dialog";
 import { NotificationRow } from "./notification-row";
 
 /**
@@ -36,6 +39,8 @@ export function NotificationsView() {
   const admin = useAdmin();
   const router = useRouter();
   const queryClient = useQueryClient();
+  const [selectedNotification, setSelectedNotification] = useState<AdminNotification | null>(null);
+
   const [state, setState] = useQueryStates(
     {
       page: parseAsInteger.withDefault(1),
@@ -70,7 +75,23 @@ export function NotificationsView() {
 
   const markOne = useMutation({
     mutationFn: markNotificationRead,
-    onSuccess: invalidate,
+    onSuccess: () => {
+      invalidate();
+      if (selectedNotification) {
+        setSelectedNotification((prev) => (prev ? { ...prev, read: true } : null));
+      }
+    },
+    onError: (error) => toast.error(getUserMessage(error)),
+  });
+
+  const markUnread = useMutation({
+    mutationFn: markNotificationUnread,
+    onSuccess: () => {
+      invalidate();
+      if (selectedNotification) {
+        setSelectedNotification((prev) => (prev ? { ...prev, read: false } : null));
+      }
+    },
     onError: (error) => toast.error(getUserMessage(error)),
   });
 
@@ -83,9 +104,11 @@ export function NotificationsView() {
     onError: (error) => toast.error(getUserMessage(error)),
   });
 
-  function activate(notification: AdminNotification, href: Route | null) {
-    if (!notification.read) markOne.mutate(notification.id);
-    if (href) router.push(href);
+  function activate(notification: AdminNotification, _href: Route | null) {
+    if (!notification.read) {
+      markOne.mutate(notification.id);
+    }
+    setSelectedNotification(notification);
   }
 
   return (
@@ -166,10 +189,15 @@ export function NotificationsView() {
       )}
 
       {rows.length > 0 && (
-        <ul className="divide-y rounded-md border bg-card">
+        <ul className="divide-y rounded-md border bg-card overflow-hidden">
           {rows.map((notification) => (
             <li key={notification.id}>
-              <NotificationRow notification={notification} onActivate={activate} expanded />
+              <NotificationRow
+                notification={notification}
+                onActivate={activate}
+                onMarkRead={(id) => markOne.mutate(id)}
+                expanded
+              />
             </li>
           ))}
         </ul>
@@ -181,6 +209,25 @@ export function NotificationsView() {
         total={result.data?.total ?? 0}
         onPageChange={(page) => void setState({ page })}
         onPageSizeChange={(size) => void setState({ size: Math.min(size, 100), page: 1 })}
+      />
+
+      <NotificationDetailDialog
+        notification={selectedNotification}
+        open={selectedNotification !== null}
+        onOpenChange={(next) => {
+          if (!next) setSelectedNotification(null);
+        }}
+        onToggleRead={(n) => {
+          if (n.read) {
+            markUnread.mutate(n.id);
+          } else {
+            markOne.mutate(n.id);
+          }
+        }}
+        onNavigate={(href) => {
+          setSelectedNotification(null);
+          router.push(href);
+        }}
       />
     </div>
   );
