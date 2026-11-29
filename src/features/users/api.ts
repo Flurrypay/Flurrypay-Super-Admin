@@ -484,13 +484,14 @@ export function setUserThirdPartyDeposits(
   userId: string,
   allowThirdPartyDeposits: boolean,
   reason?: string,
-  stepUp?: { twoFACode?: string },
+  stepUp?: AccountControlStepUp,
 ) {
+  const { body, options } = stepUp ? stepUpRequest(stepUp) : { body: {}, options: undefined };
   return adminApi.post(
     `${adminPaths.core}/users/${encodeURIComponent(userId)}/third-party-deposits`,
+    { allowThirdPartyDeposits, reason, ...body },
     {
-      body: { allowThirdPartyDeposits, reason },
-      headers: stepUp?.twoFACode ? { [STEP_UP_HEADER]: stepUp.twoFACode } : undefined,
+      ...options,
       schema: z.object({
         success: z.boolean(),
         message: z.string(),
