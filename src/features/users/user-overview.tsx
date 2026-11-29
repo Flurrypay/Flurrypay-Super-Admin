@@ -75,13 +75,19 @@ export function UserOverview({ user }: { user: UserDetail }) {
             { label: "Welcome bonus", value: <Amount value={user.welcomeBonus} currency="NGN" /> },
             {
               label: "Completed transactions",
-              value: <span className="tabular-nums">{user.transactionCount}</span>,
+              value: <span className="tabular-nums">{Number(user.transactionCount || 0)}</span>,
             },
             {
               label: "Lifetime volume",
               value: (
                 <Amount
-                  value={user.totalTransactionVolume ?? user.lifetimeVolume ?? "0"}
+                  value={
+                    Number(user.lifetimeVolume || 0) > 0
+                      ? user.lifetimeVolume
+                      : Number(user.totalTransactionVolume || 0) > 0
+                      ? user.totalTransactionVolume
+                      : "0"
+                  }
                   currency="NGN"
                   className="font-medium"
                 />
