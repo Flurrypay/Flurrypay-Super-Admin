@@ -52,12 +52,7 @@ interface Props {
  * Activating it opens the full notification details dialog (and marks it read if unread).
  * If unread, an inline checkmark button allows marking it read directly in one click.
  */
-export function NotificationRow({
-  notification,
-  onActivate,
-  onMarkRead,
-  expanded = false,
-}: Props) {
+export function NotificationRow({ notification, onActivate, onMarkRead, expanded = false }: Props) {
   const { icon: Icon, className } = TYPE_ICON[notification.type];
   const href = notificationTarget(notification);
   const targetLabel = notification.entityType
@@ -69,7 +64,7 @@ export function NotificationRow({
       role="button"
       tabIndex={0}
       className={cn(
-        "group flex w-full min-w-0 max-w-full items-start gap-2.5 px-3 py-2.5 text-left transition-colors hover:bg-muted/60 cursor-pointer overflow-hidden",
+        "group flex w-full max-w-full min-w-0 cursor-pointer items-start gap-2.5 overflow-hidden px-3 py-2.5 text-left transition-colors hover:bg-muted/60",
         !notification.read && "bg-accent/30",
       )}
       aria-label={`${notification.title}. View details.`}
@@ -101,7 +96,7 @@ export function NotificationRow({
         </span>
         <span
           className={cn(
-            "text-xs text-muted-foreground whitespace-pre-line break-words [word-break:break-word]",
+            "text-xs break-words [word-break:break-word] whitespace-pre-line text-muted-foreground",
             expanded ? "" : "line-clamp-2",
           )}
         >
@@ -121,7 +116,7 @@ export function NotificationRow({
       {!notification.read && onMarkRead && (
         <button
           type="button"
-          className="self-center shrink-0 rounded-md p-1.5 text-muted-foreground hover:bg-background hover:text-foreground hover:shadow-xs transition-colors"
+          className="shrink-0 self-center rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-background hover:text-foreground hover:shadow-xs"
           title="Mark as read"
           aria-label="Mark as read"
           onClick={(e) => {

@@ -72,7 +72,9 @@ export function UsersView() {
   const pageRows = result.data?.rows ?? [];
   const total = result.data?.total ?? 0;
 
-  const activeFilters = [filters.status, filters.level, filters.activity, table.search].filter(Boolean).length;
+  const activeFilters = [filters.status, filters.level, filters.activity, table.search].filter(
+    Boolean,
+  ).length;
   const clearFilters = () => {
     void setFilters({ status: null, level: null, activity: null });
     table.setSearch("");
