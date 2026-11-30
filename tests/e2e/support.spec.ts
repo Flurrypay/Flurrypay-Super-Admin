@@ -273,7 +273,10 @@ test.describe("notifications", () => {
     await signIn(page, SUPER_ADMIN);
 
     await page.getByRole("button", { name: /^Notifications, 1 unread/ }).click();
-    await page.getByRole("button", { name: /Open KYC review/ }).click();
+    // A row opens its detail dialog first; the dialog carries the "open" action.
+    await page.getByRole("button", { name: /^KYC submissions waiting\. View details/ }).click();
+    const details = page.getByRole("dialog", { name: "KYC submissions waiting" });
+    await details.getByRole("button", { name: /Open KYC review/ }).click();
 
     // The customer's own KYC tab, not the queue of everyone else's.
     await expect(page).toHaveURL(/\/users\/usr-0001\?tab=kyc/);
