@@ -19,7 +19,12 @@ import { Freshness } from "@/components/states/freshness";
 import { Button } from "@/components/ui/button";
 import { useHasPermission } from "@/features/auth/admin-context";
 
-import { ACCOUNT_STATE, ACCOUNT_STATES } from "./account-state";
+import {
+  ACCOUNT_STATE,
+  ACCOUNT_STATES,
+  USER_ACTIVITY_FILTER_LABELS,
+  USER_ACTIVITY_FILTERS,
+} from "./account-state";
 import { searchUsers, USER_SORT_KEYS, type UserListItem, type UserQuery } from "./api";
 import { BulkUserActions } from "./bulk-actions";
 import { userColumns } from "./columns";
@@ -36,13 +41,22 @@ export function UsersView() {
   const canManage = useHasPermission("users.manage");
   const table = useTableUrlState({ sortKeys: USER_SORT_KEYS, defaultSort: DEFAULT_SORT });
   const [filters, setFilters] = useQueryStates(
-    { status: parseAsStringLiteral(ACCOUNT_STATES), level: parseAsStringLiteral(LEVELS) },
+    {
+      status: parseAsStringLiteral(ACCOUNT_STATES),
+      level: parseAsStringLiteral(LEVELS),
+      activity: parseAsStringLiteral(USER_ACTIVITY_FILTERS),
+    },
     { clearOnDefault: true },
   );
   const preferences = useTablePreferences("users", userColumns);
   const [selected, setSelected] = useState<Map<string, UserListItem>>(new Map());
 
-  const filterValues = { search: table.search, status: filters.status, level: filters.level };
+  const filterValues = {
+    search: table.search,
+    status: filters.status,
+    level: filters.level,
+    activity: filters.activity,
+  };
   const query: UserQuery = {
     ...filterValues,
     page: table.page,
@@ -58,9 +72,9 @@ export function UsersView() {
   const pageRows = result.data?.rows ?? [];
   const total = result.data?.total ?? 0;
 
-  const activeFilters = [filters.status, filters.level, table.search].filter(Boolean).length;
+  const activeFilters = [filters.status, filters.level, filters.activity, table.search].filter(Boolean).length;
   const clearFilters = () => {
-    void setFilters({ status: null, level: null });
+    void setFilters({ status: null, level: null, activity: null });
     table.setSearch("");
   };
   const selectedIds = new Set(selected.keys());
@@ -94,6 +108,15 @@ export function UsersView() {
           value={filters.level}
           options={LEVELS.map((value) => ({ value, label: `Level ${value}` }))}
           onChange={(level) => void setFilters({ level })}
+        />
+        <SelectFilter
+          label="Activity"
+          value={filters.activity}
+          options={USER_ACTIVITY_FILTERS.map((value) => ({
+            value,
+            label: USER_ACTIVITY_FILTER_LABELS[value],
+          }))}
+          onChange={(activity) => void setFilters({ activity })}
         />
         {activeFilters > 0 && (
           <Button variant="ghost" size="sm" onClick={clearFilters}>

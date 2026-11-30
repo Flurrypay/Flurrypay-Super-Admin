@@ -87,6 +87,8 @@ export const userListItemSchema = z.object({
 });
 export type UserListItem = z.output<typeof userListItemSchema>;
 
+import { type UserActivityFilter } from "./account-state";
+
 export const USER_SEARCH_STATUSES = [
   "active",
   "blocked",
@@ -104,6 +106,7 @@ export interface UserQuery {
   search?: string | null;
   status?: (typeof USER_SEARCH_STATUSES)[number] | null;
   level?: string | null;
+  activity?: UserActivityFilter | null;
   sortBy?: (typeof USER_SORT_KEYS)[number];
   sortOrder?: "asc" | "desc";
 }
@@ -114,6 +117,7 @@ export function userFilters(query: Omit<UserQuery, "page" | "pageSize" | "sortBy
     search: query.search || undefined,
     status: query.status ?? undefined,
     level: query.level ?? undefined,
+    activity: query.activity ?? undefined,
   };
 }
 
