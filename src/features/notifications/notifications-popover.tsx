@@ -166,7 +166,7 @@ export function NotificationsPopover() {
             )}
           </Button>
         </PopoverTrigger>
-        <PopoverContent align="end" className="w-96 max-w-[calc(100vw-1rem)] p-0 overflow-hidden">
+        <PopoverContent align="end" className="w-96 max-w-[calc(100vw-1rem)] overflow-hidden p-0">
           <div className="flex items-center justify-between gap-2 border-b px-3 py-2">
             <p className="text-sm font-medium">
               Notifications
@@ -210,13 +210,15 @@ export function NotificationsPopover() {
             />
           )}
           {items.length > 0 && (
-            <ul className="max-h-96 divide-y overflow-y-auto overflow-x-hidden">
+            <ul className="max-h-96 divide-y overflow-x-hidden overflow-y-auto">
               {items.map((notification) => (
                 <li key={notification.id}>
                   <NotificationRow
                     notification={notification}
                     onActivate={activate}
-                    onMarkRead={(id) => markOne.mutate(id)}
+                    onMarkRead={(id) => {
+                      markOne.mutate(id);
+                    }}
                   />
                 </li>
               ))}

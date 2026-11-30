@@ -189,13 +189,15 @@ export function NotificationsView() {
       )}
 
       {rows.length > 0 && (
-        <ul className="divide-y rounded-md border bg-card overflow-hidden">
+        <ul className="divide-y overflow-hidden rounded-md border bg-card">
           {rows.map((notification) => (
             <li key={notification.id}>
               <NotificationRow
                 notification={notification}
                 onActivate={activate}
-                onMarkRead={(id) => markOne.mutate(id)}
+                onMarkRead={(id) => {
+                  markOne.mutate(id);
+                }}
                 expanded
               />
             </li>

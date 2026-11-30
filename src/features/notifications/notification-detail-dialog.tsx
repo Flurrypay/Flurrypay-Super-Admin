@@ -59,7 +59,7 @@ export function NotificationDetailDialog({
 }: Props) {
   if (!notification) return null;
 
-  const typeConfig = TYPE_CONFIG[notification.type] ?? TYPE_CONFIG.info;
+  const typeConfig = TYPE_CONFIG[notification.type];
   const TypeIcon = typeConfig.icon;
   const href = notificationTarget(notification);
   const targetLabel = notification.entityType
@@ -87,7 +87,7 @@ export function NotificationDetailDialog({
               <DateTime value={notification.createdAt} format="datetime" />
             </span>
           </div>
-          <DialogTitle className="text-left text-base sm:text-lg break-words [word-break:break-word]">
+          <DialogTitle className="text-left text-base break-words [word-break:break-word] sm:text-lg">
             {notification.title}
           </DialogTitle>
           <DialogDescription className="sr-only">
@@ -95,7 +95,7 @@ export function NotificationDetailDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <div className="max-h-[60vh] overflow-y-auto rounded-md border bg-muted/30 p-3 text-sm leading-relaxed break-words whitespace-pre-wrap [word-break:break-word] text-foreground">
+        <div className="max-h-[60vh] overflow-y-auto rounded-md border bg-muted/30 p-3 text-sm leading-relaxed break-words [word-break:break-word] whitespace-pre-wrap text-foreground">
           {notification.body}
         </div>
 
