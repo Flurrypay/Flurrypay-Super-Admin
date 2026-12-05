@@ -108,9 +108,28 @@ export function CommandPalette({ open, onOpenChange, items, onOpenHelp }: Comman
           </div>
           <Command.List className="max-h-96 overflow-y-auto p-1.5 [&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1.5 [&_[cmdk-group-heading]]:text-xs [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-muted-foreground">
             <Command.Empty className="px-3 py-8 text-center text-sm text-muted-foreground">
-              {term.length > 0 && term.length < 2
-                ? "Keep typing…"
-                : `No matches. References need at least ${SEARCH_MIN.transactions} characters and wallet addresses ${SEARCH_MIN.walletAddresses}.`}
+              {term.length > 0 && term.length < 2 ? (
+                "Keep typing…"
+              ) : loading ? (
+                "Searching…"
+              ) : search.isError ? (
+                <div className="flex flex-col items-center gap-2">
+                  <span>
+                    {search.error instanceof Error
+                      ? search.error.message
+                      : "Search could not complete. Please try again."}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => void search.refetch()}
+                    className="text-xs font-medium text-primary underline underline-offset-2"
+                  >
+                    Try again
+                  </button>
+                </div>
+              ) : (
+                `No matches. References need at least ${SEARCH_MIN.transactions} characters and wallet addresses ${SEARCH_MIN.walletAddresses}.`
+              )}
             </Command.Empty>
 
             {(found?.users?.length ?? 0) > 0 && (

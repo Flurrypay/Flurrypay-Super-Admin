@@ -235,8 +235,7 @@ export function TransactionsView({ userId, tableId = "transactions" }: Transacti
       header: "",
       cell: (tx: Transaction) => {
         const isResolvable =
-          (tx.status === "PENDING" || tx.status === "PROCESSING" || tx.status === "FAILED") &&
-          !tx.reversedAt;
+          (tx.status === "PENDING" || tx.status === "PROCESSING") && !tx.reversedAt;
         if (!isResolvable) return null;
         return (
           <div className="flex gap-1">
@@ -591,11 +590,12 @@ export function TransactionsView({ userId, tableId = "transactions" }: Transacti
         )}
       </Sheet>
 
-      {/* Resolve pending/failed transaction dialog */}
+      {/* Resolve pending/processing transaction dialog */}
       {resolveTx && (
         <ResolvePendingDialog
           reference={resolveTx.reference || resolveTx.id}
           amount={resolveTx.amount}
+          currency={resolveTx.currency}
           customerName={
             resolveTx.user
               ? `${resolveTx.user.firstName} ${resolveTx.user.lastName}`.trim() ||

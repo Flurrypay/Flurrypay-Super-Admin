@@ -36,6 +36,7 @@ import {
 interface ResolvePendingDialogProps {
   reference: string;
   amount?: number | string | null;
+  currency?: string | null;
   customerName?: string | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -45,6 +46,7 @@ interface ResolvePendingDialogProps {
 export function ResolvePendingDialog({
   reference,
   amount,
+  currency = "NGN",
   customerName,
   open,
   onOpenChange,
@@ -314,7 +316,8 @@ export function ResolvePendingDialog({
         title="Refund Transfer to Customer Wallet"
         target={
           <span className="font-mono font-semibold">
-            {reference} ({amount ? <Amount value={amount} currency="NGN" /> : "Transfer"})
+            {reference} (
+            {amount ? <Amount value={amount} currency={currency ?? "NGN"} /> : "Transfer"})
           </span>
         }
         impact="Both the principal amount and the transaction fee deducted when initiating this transfer will be returned to the customer's wallet balance. Use this after verifying on the provider switch that money was not delivered."

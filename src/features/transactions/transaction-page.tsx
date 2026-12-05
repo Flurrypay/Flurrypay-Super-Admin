@@ -101,20 +101,19 @@ export function TransactionPage({ reference }: { reference: string }) {
                   Resolve &amp; Credit
                 </Button>
               )}
-            {(tx.status === "PENDING" || tx.status === "PROCESSING" || tx.status === "FAILED") &&
-              !tx.reversedAt && (
-                <Button
-                  variant="primary"
-                  size="sm"
-                  onClick={() => {
-                    setResolvePendingOpen(true);
-                  }}
-                  className="bg-primary text-primary-foreground"
-                >
-                  <RefreshCwIcon aria-hidden className="mr-1.5 size-4" />
-                  Resolve Transfer
-                </Button>
-              )}
+            {(tx.status === "PENDING" || tx.status === "PROCESSING") && !tx.reversedAt && (
+              <Button
+                variant="primary"
+                size="sm"
+                onClick={() => {
+                  setResolvePendingOpen(true);
+                }}
+                className="bg-primary text-primary-foreground"
+              >
+                <RefreshCwIcon aria-hidden className="mr-1.5 size-4" />
+                Resolve Transfer
+              </Button>
+            )}
             {canFlag &&
               (isFlagged(tx) ? (
                 <Button
@@ -147,6 +146,7 @@ export function TransactionPage({ reference }: { reference: string }) {
       <ResolvePendingDialog
         reference={tx.reference ?? tx.id}
         amount={tx.amount}
+        currency={tx.currency}
         customerName={
           tx.user ? `${tx.user.firstName} ${tx.user.lastName}`.trim() || tx.user.email : undefined
         }
