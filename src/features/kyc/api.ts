@@ -52,6 +52,37 @@ const reviewSchema = z
   })
   .nullish();
 
+export const DEFAULT_UTILITY_DAILY_LIMITS = {
+  airtime: 10_000,
+  data: 50_000,
+  electricity: 50_000,
+  cable: 30_000,
+} as const;
+
+const utilityLimitBucketsSchema = z.object({
+  airtime: z.number().catch(DEFAULT_UTILITY_DAILY_LIMITS.airtime),
+  data: z.number().catch(DEFAULT_UTILITY_DAILY_LIMITS.data),
+  electricity: z.number().catch(DEFAULT_UTILITY_DAILY_LIMITS.electricity),
+  cable: z.number().catch(DEFAULT_UTILITY_DAILY_LIMITS.cable),
+});
+
+const utilityLimitOverridesSchema = z.object({
+  airtime: z.number().nullable().catch(null),
+  data: z.number().nullable().catch(null),
+  electricity: z.number().nullable().catch(null),
+  cable: z.number().nullable().catch(null),
+});
+
+export const utilityLimitsSchema = z.object({
+  effective: utilityLimitBucketsSchema,
+  overrides: utilityLimitOverridesSchema,
+  defaults: utilityLimitBucketsSchema,
+  updatedAt: timestamp,
+  updatedBy: nullableString,
+  reason: nullableString,
+});
+export type UtilityLimits = z.output<typeof utilityLimitsSchema>;
+
 export const kycProfileSchema = z.object({
   id: z.string(),
   userId: z.string(),
@@ -67,6 +98,7 @@ export const kycProfileSchema = z.object({
     .catch(null),
   currentLevel: z.number().catch(0),
   dailyWithdrawalLimit: decimal,
+  utilityLimits: utilityLimitsSchema.nullish().catch(null),
   isKYCCompleted: z.boolean().catch(false),
   level1: z.object({
     providerVerified: z.boolean().catch(false),
@@ -204,10 +236,16 @@ export function rejectKycLevel(userId: string, level: KycLevel, reason: string, 
   });
 }
 
-/** Super-admin manual override of KYC level and/or daily withdrawal limit. */
+/** Super-admin manual override of daily withdrawal limit, utilities limits, and/or KYC level. */
 export function overrideUserLimit(payload: {
   userId: string;
-  dailyLimit: number;
+  dailyLimit?: number | null;
+  utilityLimits?: {
+    airtime?: number | null;
+    data?: number | null;
+    electricity?: number | null;
+    cable?: number | null;
+  };
   kycLevel?: 0 | 1 | 2 | 3;
   note: string;
   twoFACode: string;
@@ -488,14 +526,23 @@ const userKycSchema = z
         .preprocess((raw) => (isRecord(raw) ? entityToProfile(raw) : raw), kycProfileSchema)
         .nullable()
         .catch(null),
+      currentDailyLimit: decimal.optional(),
       dailySpent: decimal,
       remainingDailyLimit: decimal,
+      utilityLimits: utilityLimitsSchema.nullish().catch(null),
     }),
   })
   .transform(({ data }) => ({
-    profile: data.raw,
+    profile: data.raw
+      ? {
+          ...data.raw,
+          dailyWithdrawalLimit: data.currentDailyLimit ?? data.raw.dailyWithdrawalLimit,
+          utilityLimits: data.utilityLimits ?? data.raw.utilityLimits ?? null,
+        }
+      : null,
     dailySpent: data.dailySpent,
     remainingDailyLimit: data.remainingDailyLimit,
+    utilityLimits: data.utilityLimits ?? data.raw?.utilityLimits ?? null,
   }));
 
 /** A single customer's KYC profile plus today's spend against their limit. */

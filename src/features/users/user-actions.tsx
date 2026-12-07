@@ -11,6 +11,7 @@ import {
   ShieldAlertIcon,
   ShieldCheckIcon,
   ShieldIcon,
+  SlidersHorizontalIcon,
   SnowflakeIcon,
   SunIcon,
 } from "lucide-react";
@@ -32,6 +33,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { useAdmin, useHasPermission } from "@/features/auth/admin-context";
 import { hasPermission, isSuperAdmin } from "@/features/auth/permissions";
+import { AdjustLimitDialog } from "@/features/kyc/adjust-limit-dialog";
 
 import {
   blockUser,
@@ -188,6 +190,8 @@ export function UserActions({ user }: { user: UserDetail }) {
   const queryClient = useQueryClient();
   const [pending, setPending] = useState<ActionId | null>(null);
   const [adjustmentDirection, setAdjustmentDirection] = useState<AdjustmentDirection | null>(null);
+  const [limitsOpen, setLimitsOpen] = useState(false);
+  const canOverrideLimits = isSuperAdmin(admin);
 
   const mutation = useMutation({
     mutationFn: ({ action, values }: { action: ActionId; values: ConfirmValues }) =>
@@ -260,6 +264,21 @@ export function UserActions({ user }: { user: UserDetail }) {
                 <MinusCircleIcon aria-hidden />
                 Debit wallet
               </DropdownMenuItem>
+              {(canOverrideLimits || canManage) && <DropdownMenuSeparator />}
+            </>
+          )}
+
+          {canOverrideLimits && (
+            <>
+              <DropdownMenuLabel>Limits</DropdownMenuLabel>
+              <DropdownMenuItem
+                onSelect={() => {
+                  setLimitsOpen(true);
+                }}
+              >
+                <SlidersHorizontalIcon aria-hidden />
+                Override withdrawal &amp; utility limits
+              </DropdownMenuItem>
               {canManage && <DropdownMenuSeparator />}
             </>
           )}
@@ -309,6 +328,15 @@ export function UserActions({ user }: { user: UserDetail }) {
           onOpenChange={(next) => {
             if (!next) setAdjustmentDirection(null);
           }}
+        />
+      )}
+
+      {canOverrideLimits && (
+        <AdjustLimitDialog
+          open={limitsOpen}
+          onOpenChange={setLimitsOpen}
+          userId={user.id}
+          customerName={userDisplayName(user)}
         />
       )}
     </>

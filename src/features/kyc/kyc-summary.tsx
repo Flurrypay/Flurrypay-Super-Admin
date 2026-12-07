@@ -209,7 +209,7 @@ export function KycSummary({ profile, customerName }: KycSummaryProps) {
                 setAdjustLimitOpen(true);
               }}
             >
-              Increase limit
+              Override limits
             </Button>
           ) : null
         }
@@ -224,6 +224,49 @@ export function KycSummary({ profile, customerName }: KycSummaryProps) {
             {
               label: "Daily withdrawal limit",
               value: <Amount value={profile.dailyWithdrawalLimit} currency="NGN" />,
+            },
+            {
+              label: "Airtime daily limit",
+              value: (
+                <Amount value={profile.utilityLimits?.effective.airtime ?? 10_000} currency="NGN" />
+              ),
+              hint:
+                profile.utilityLimits?.overrides.airtime != null
+                  ? "Custom override"
+                  : "Platform default",
+            },
+            {
+              label: "Data daily limit",
+              value: (
+                <Amount value={profile.utilityLimits?.effective.data ?? 50_000} currency="NGN" />
+              ),
+              hint:
+                profile.utilityLimits?.overrides.data != null
+                  ? "Custom override"
+                  : "Platform default",
+            },
+            {
+              label: "Electricity daily limit",
+              value: (
+                <Amount
+                  value={profile.utilityLimits?.effective.electricity ?? 50_000}
+                  currency="NGN"
+                />
+              ),
+              hint:
+                profile.utilityLimits?.overrides.electricity != null
+                  ? "Custom override"
+                  : "Platform default",
+            },
+            {
+              label: "Cable TV daily limit",
+              value: (
+                <Amount value={profile.utilityLimits?.effective.cable ?? 30_000} currency="NGN" />
+              ),
+              hint:
+                profile.utilityLimits?.overrides.cable != null
+                  ? "Custom override"
+                  : "Platform default",
             },
             { label: "Last reviewed", value: <DateTime value={profile.lastReviewAt} /> },
             {
@@ -438,6 +481,7 @@ export function KycSummary({ profile, customerName }: KycSummaryProps) {
         currentLevel={profile.currentLevel}
         level3Status={profile.level3.status}
         currentLimit={profile.dailyWithdrawalLimit}
+        utilityLimits={profile.utilityLimits}
       />
     </div>
   );
