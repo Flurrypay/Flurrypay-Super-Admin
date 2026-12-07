@@ -165,6 +165,29 @@ export function TransactionDetails({
                   className="font-normal"
                 />
               ),
+              hint: (() => {
+                const charge = (tx.metadata as Record<string, unknown> | null)?.charge as
+                  | {
+                      serviceChargeNaira?: number;
+                      stampDutyNaira?: number;
+                      chargedFrom?: string;
+                    }
+                  | undefined;
+                if (!charge) return undefined;
+                const parts: string[] = [];
+                const serviceCharge = charge.serviceChargeNaira ?? 0;
+                const stampDuty = charge.stampDutyNaira ?? 0;
+                if (serviceCharge > 0) {
+                  parts.push(`₦${serviceCharge.toLocaleString()} service charge`);
+                }
+                if (stampDuty > 0) {
+                  parts.push(`₦${stampDuty.toLocaleString()} stamp duty`);
+                }
+                if (!parts.length) return undefined;
+                return charge.chargedFrom && charge.chargedFrom !== "none"
+                  ? `${parts.join(" + ")} (taken from ${charge.chargedFrom})`
+                  : parts.join(" + ");
+              })(),
             },
             { label: "Description", value: tx.description ?? tx.title, hideWhenEmpty: true },
             { label: "Created", value: <DateTime value={tx.createdAt} /> },
