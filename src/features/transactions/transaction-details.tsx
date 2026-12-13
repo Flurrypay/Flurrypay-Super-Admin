@@ -40,6 +40,12 @@ export function TransactionDetails({
   );
   const hasBill = Boolean(tx.phoneNumber || tx.meterNumber || tx.customerName);
 
+  const falconPayError = tx.metadata?.falconPayError;
+  const providerReason =
+    typeof falconPayError === "string" && falconPayError.trim() !== "Transfer declined by provider"
+      ? falconPayError.trim()
+      : "";
+
   const flagOpen = isFlagged(tx);
   const severityLabel = flagSeverityLabel(tx.flagSeverity);
 
@@ -89,13 +95,29 @@ export function TransactionDetails({
       {tx.status === "FAILED" && (
         <Alert tone="danger">
           <TriangleAlertIcon aria-hidden />
-          <AlertTitle>{tx.failureReason ?? "Failed without a recorded reason"}</AlertTitle>
-          <AlertDescription>
+          <AlertTitle>
+            {tx.failureReason || providerReason || "Failed without a recorded reason"}
+          </AlertTitle>
+          <AlertDescription className="grid gap-1">
+            {tx.failureReason && providerReason && (
+              <span>FalconPay reported “{providerReason}”</span>
+            )}
             {tx.failureOurFault === true && "Recorded as a platform-side failure. "}
             {tx.failureOurFault === false && "Recorded as a customer or provider-side failure. "}
-            {tx.reversedAt
-              ? "Funds have been returned."
-              : "No reversal is recorded for this transaction."}
+            <span>
+              {tx.reversedAt ? (
+                tx.reversedAmount != null ? (
+                  <>
+                    <Amount value={tx.reversedAmount} currency={tx.currency} /> returned to the
+                    wallet.
+                  </>
+                ) : (
+                  "A reversal is recorded. The returned amount is unavailable."
+                )
+              ) : (
+                "No reversal is recorded for this transaction."
+              )}
+            </span>
           </AlertDescription>
         </Alert>
       )}
@@ -283,7 +305,7 @@ export function TransactionDetails({
         <DetailSection title="Reversal">
           <div className="mb-2 flex items-center gap-1.5 text-sm text-warning">
             <Undo2Icon className="size-4" aria-hidden />
-            Funds were returned to the customer.
+            Wallet reversal recorded.
           </div>
           <DetailList
             items={[
