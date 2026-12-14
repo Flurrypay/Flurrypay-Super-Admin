@@ -185,7 +185,7 @@ export function UserOverview({ user }: { user: UserDetail }) {
                       ? "Trusted"
                       : device.status === "REVOKED"
                         ? "Revoked"
-                        : "Verification pending"}
+                        : "Device verification pending"}
                   </span>
                   {device.status === "REVOKED" && (
                     <span className="text-xs text-muted-foreground">
@@ -200,9 +200,8 @@ export function UserOverview({ user }: { user: UserDetail }) {
                   )}
                   {device.status === "PENDING_VERIFICATION" && (
                     <span className="text-xs text-muted-foreground">
-                      Email {device.emailVerifiedAt ? "verified" : "pending"} · Phone{" "}
-                      {device.phoneVerifiedAt ? "verified" : "pending"} · Face{" "}
-                      {device.faceVerifiedAt ? "verified" : "pending"}
+                      Device email code {device.emailVerifiedAt ? "verified" : "pending"} · Device
+                      phone code {device.phoneVerifiedAt ? "verified" : "pending"}
                     </span>
                   )}
                   {device.biometricEnrollment && (
@@ -219,7 +218,7 @@ export function UserOverview({ user }: { user: UserDetail }) {
                       {device.lastBiometricSignInAt && (
                         <>
                           {" "}
-                          · Last used <DateTime value={device.lastBiometricSignInAt} />
+                          · Last biometric sign-in <DateTime value={device.lastBiometricSignInAt} />
                         </>
                       )}
                     </span>
