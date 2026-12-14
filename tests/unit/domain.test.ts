@@ -65,6 +65,14 @@ describe("accountStates", () => {
     expect(accountStates(base)).toEqual(["active"]);
   });
 
+  it("keeps an email-verification sign-in lock visible until it is cleared", () => {
+    const now = new Date("2026-09-22T10:00:00Z");
+    expect(accountStates({ ...base, loginLockedUntil: "2026-09-22T09:00:00Z" }, now)).toEqual([
+      "locked",
+    ]);
+    expect(accountStates(base, now)).toEqual(["active"]);
+  });
+
   it("orders restrictions by severity and ignores expired locks", () => {
     const now = new Date("2026-09-22T10:00:00Z");
     expect(

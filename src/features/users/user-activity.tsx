@@ -19,6 +19,12 @@ import { fetchUserActivity } from "./api";
 const SECURITY_ACTIONS =
   /LOGIN_FAILED|NEW_DEVICE|LOCKED|PIN_FAILED|SESSION_REVOKED|TWO_FA_DISABLED|PASSWORD/;
 
+const BIOMETRIC_DENIAL_LABELS = new Map([
+  ["BIOMETRIC_DEVICE_BLOCKED", "Biometric enrollment blocked"],
+  ["DEVICE_REVOKED", "Biometric sign-in denied on a revoked device"],
+  ["DEVICE_VERIFICATION_REQUIRED", "Biometric sign-in requires device verification"],
+]);
+
 /** The customer's own activity log: sign-ins, security changes, KYC and money movement. */
 export function UserActivity({ userId }: { userId: string }) {
   const [page, setPage] = useState(1);
@@ -76,7 +82,10 @@ export function UserActivity({ userId }: { userId: string }) {
           >
             <DateTime value={log.createdAt} className="w-40 text-muted-foreground" />
             <Badge tone={SECURITY_ACTIONS.test(log.action) ? "warning" : "neutral"}>
-              {humanizeEnum(log.action)}
+              {log.metadata?.method === "biometrics"
+                ? BIOMETRIC_DENIAL_LABELS.get(String(log.metadata.reason)) ||
+                  humanizeEnum(log.action)
+                : humanizeEnum(log.action)}
             </Badge>
             {log.ipAddress && (
               <span className="font-mono text-xs text-muted-foreground">{log.ipAddress}</span>

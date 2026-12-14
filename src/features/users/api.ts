@@ -51,6 +51,33 @@ export const userDetailSchema = z.object({
   referralCode: nullableString,
   referredById: nullableString,
   reasonForBlock: nullableString,
+  blockedBiometricDevices: z.number().optional(),
+  revokedDevices: z.number().optional(),
+  blockedBiometricEnrollments: z
+    .array(
+      z.object({
+        id: z.string(),
+        deviceName: nullableString,
+        lastUsedAt: timestamp,
+      }),
+    )
+    .optional(),
+  deviceAccess: z
+    .array(
+      z.object({
+        id: z.string(),
+        label: nullableString,
+        modelName: nullableString,
+        status: z.enum(["TRUSTED", "PENDING_VERIFICATION", "REVOKED"]),
+        emailVerifiedAt: timestamp,
+        phoneVerifiedAt: timestamp,
+        faceVerifiedAt: timestamp,
+        revokedAt: timestamp,
+        revokedReason: nullableString,
+        lastSeenAt: timestamp,
+      }),
+    )
+    .optional(),
   blockedAt: timestamp,
   suspensionReason: nullableString,
   suspendedAt: timestamp,
@@ -556,6 +583,7 @@ export type ReferredFriend = z.output<typeof referredFriendSchema>;
 export const userReferralSummarySchema = z.object({
   referralCode: nullableString,
   lifetimeEarnedNaira: decimal.catch("0"),
+  creditedReferralBonusNaira: decimal.optional().catch("0"),
   pendingReferralBonusNaira: decimal.catch("0"),
   overspendOwedNaira: decimal.catch("0"),
   pendingFriendsCount: z.number().catch(0),

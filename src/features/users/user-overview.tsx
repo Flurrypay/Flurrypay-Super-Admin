@@ -24,7 +24,7 @@ function lockedUntil(value: string | null): string | null {
 }
 
 export function UserOverview({ user }: { user: UserDetail }) {
-  const loginLock = lockedUntil(user.loginLockedUntil);
+  const loginLock = user.loginLockedUntil;
   const pinLock = lockedUntil(user.pinLockedUntil);
 
   return (
@@ -133,7 +133,7 @@ export function UserOverview({ user }: { user: UserDetail }) {
             },
             { label: "Sign-ins", value: <span className="tabular-nums">{user.loginCount}</span> },
             {
-              label: "Blocked",
+              label: "Account blocked",
               value: user.isBlocked ? (
                 <span>
                   Yes
@@ -153,6 +153,61 @@ export function UserOverview({ user }: { user: UserDetail }) {
                 "No"
               ),
             },
+            {
+              label: "Devices with biometrics blocked",
+              value: user.blockedBiometricDevices ?? "Unavailable",
+            },
+            { label: "Revoked devices", value: user.revokedDevices ?? "Unavailable" },
+            ...(user.deviceAccess ?? []).map((device) => ({
+              label: device.label || device.modelName || "Device",
+              value: (
+                <div className="grid gap-1">
+                  <span>
+                    {device.status === "TRUSTED"
+                      ? "Trusted"
+                      : device.status === "REVOKED"
+                        ? "Revoked"
+                        : "Verification pending"}
+                  </span>
+                  {device.status === "REVOKED" && (
+                    <span className="text-xs text-muted-foreground">
+                      {device.revokedReason || "No reason recorded"}
+                      {device.revokedAt && (
+                        <>
+                          {" "}
+                          · <DateTime value={device.revokedAt} />
+                        </>
+                      )}
+                    </span>
+                  )}
+                  {device.status === "PENDING_VERIFICATION" && (
+                    <span className="text-xs text-muted-foreground">
+                      Email {device.emailVerifiedAt ? "verified" : "pending"} · Phone{" "}
+                      {device.phoneVerifiedAt ? "verified" : "pending"} · Face{" "}
+                      {device.faceVerifiedAt ? "verified" : "pending"}
+                    </span>
+                  )}
+                  {device.lastSeenAt && (
+                    <span className="text-xs text-muted-foreground">
+                      Last seen <DateTime value={device.lastSeenAt} />
+                    </span>
+                  )}
+                </div>
+              ),
+            })),
+            ...(user.blockedBiometricEnrollments ?? []).map((enrollment) => ({
+              label: enrollment.deviceName || "Biometric enrollment",
+              value: (
+                <div className="grid gap-1">
+                  <span>Biometric sign-in blocked</span>
+                  {enrollment.lastUsedAt && (
+                    <span className="text-xs text-muted-foreground">
+                      Last biometric sign-in <DateTime value={enrollment.lastUsedAt} />
+                    </span>
+                  )}
+                </div>
+              ),
+            })),
             {
               label: "Suspended",
               value: user.isSuspended ? (
@@ -207,7 +262,7 @@ export function UserOverview({ user }: { user: UserDetail }) {
               label: "Sign-in lock",
               value: loginLock ? (
                 <>
-                  Until <DateTime value={loginLock} />
+                  Email verification required · Locked since <DateTime value={loginLock} />
                 </>
               ) : (
                 `None (${user.loginAttempts} failed attempts)`

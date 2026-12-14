@@ -139,18 +139,22 @@ export function UserReferrals({ userId }: { userId: string }) {
           isError={false}
         />
         <Metric
-          label="Total Earned"
-          value={Number(data.lifetimeEarnedNaira || 0)}
+          label="Referral Bonuses Credited"
+          value={Number(data.creditedReferralBonusNaira || 0)}
           display={
-            <Amount value={data.lifetimeEarnedNaira} currency="NGN" className="font-semibold" />
+            <Amount
+              value={data.creditedReferralBonusNaira}
+              currency="NGN"
+              className="font-semibold"
+            />
           }
           icon={TrendingUpIcon}
-          definition="Lifetime commission earned from referred users"
+          definition="Signup rewards credited after invited users qualified"
           isPending={false}
           isError={false}
         />
         <Metric
-          label="Pending Bonus"
+          label="Referral Bonuses Pending"
           value={Number(data.pendingReferralBonusNaira || 0)}
           display={
             <Amount
@@ -170,7 +174,7 @@ export function UserReferrals({ userId }: { userId: string }) {
       {data.welcomeBonus && (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-muted/40 px-3 py-2 text-xs">
           <span className="text-muted-foreground">
-            Welcome Signup Bonus:{" "}
+            Welcome Bonus:{" "}
             <span className="font-medium text-foreground">
               <Amount value={data.welcomeBonus.amountNaira} currency="NGN" />
             </span>{" "}

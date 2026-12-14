@@ -112,10 +112,9 @@ export function accountStates(
   if (user.isBlocked) states.push("blocked");
   if (user.isSuspended) states.push("suspended");
   if (user.outboundRestricted) states.push("frozen");
-  const lockedUntil = [user.loginLockedUntil, user.pinLockedUntil]
-    .filter((v): v is string => Boolean(v))
-    .some((v) => new Date(v) > now);
-  if (lockedUntil) states.push("locked");
+  if (user.loginLockedUntil || (user.pinLockedUntil && new Date(user.pinLockedUntil) > now)) {
+    states.push("locked");
+  }
   if (!user.isConfirmed) states.push("unconfirmed");
   return states.length > 0 ? states : ["active"];
 }
