@@ -26,6 +26,11 @@ function lockedUntil(value: string | null): string | null {
 export function UserOverview({ user }: { user: UserDetail }) {
   const loginLock = user.loginLockedUntil;
   const pinLock = lockedUntil(user.pinLockedUntil);
+  const referrerName =
+    [user.referrer?.firstName, user.referrer?.lastName].filter(Boolean).join(" ").trim() ||
+    (user.referrer?.userName ? `@${user.referrer.userName}` : null);
+  const storedWelcomeBonus = user.recordedPendingWelcomeBonus ?? user.welcomeBonus;
+  const pendingWelcomeBonus = Math.min(3000, Number(user.welcomeBonus ?? 0));
 
   return (
     <div className="grid gap-4 xl:grid-cols-2">
@@ -72,7 +77,20 @@ export function UserOverview({ user }: { user: UserDetail }) {
               label: "Referral balance",
               value: <Amount value={user.referralBalance} currency="NGN" />,
             },
-            { label: "Welcome bonus", value: <Amount value={user.welcomeBonus} currency="NGN" /> },
+            {
+              label: "Pending welcome bonus",
+              value: (
+                <div className="grid gap-1">
+                  <Amount value={pendingWelcomeBonus} currency="NGN" />
+                  {Number(storedWelcomeBonus) > pendingWelcomeBonus && (
+                    <span className="text-xs text-muted-foreground">
+                      Stored pending amount <Amount value={storedWelcomeBonus} currency="NGN" /> ·
+                      correction pending
+                    </span>
+                  )}
+                </div>
+              ),
+            },
             {
               label: "Completed transactions",
               value: <span className="tabular-nums">{user.transactionCount || 0}</span>,
@@ -187,6 +205,25 @@ export function UserOverview({ user }: { user: UserDetail }) {
                       {device.faceVerifiedAt ? "verified" : "pending"}
                     </span>
                   )}
+                  {device.biometricEnrollment && (
+                    <span className="text-xs text-muted-foreground">
+                      {device.biometricEnrollment === "BLOCKED"
+                        ? "Biometric enrollment blocked"
+                        : device.biometricEnrollment === "NOT_REGISTERED"
+                          ? "Biometrics not enrolled"
+                          : device.status === "PENDING_VERIFICATION"
+                            ? "Biometric sign-in requires device verification"
+                            : device.status === "REVOKED"
+                              ? "Biometric sign-in unavailable on this revoked device"
+                              : "Biometrics enrolled"}
+                      {device.lastBiometricSignInAt && (
+                        <>
+                          {" "}
+                          · Last used <DateTime value={device.lastBiometricSignInAt} />
+                        </>
+                      )}
+                    </span>
+                  )}
                   {device.lastSeenAt && (
                     <span className="text-xs text-muted-foreground">
                       Last seen <DateTime value={device.lastSeenAt} />
@@ -195,11 +232,25 @@ export function UserOverview({ user }: { user: UserDetail }) {
                 </div>
               ),
             })),
-            ...(user.blockedBiometricEnrollments ?? []).map((enrollment) => ({
+            ...(
+              user.unmatchedBiometricEnrollments ??
+              user.blockedBiometricEnrollments?.map((enrollment) => ({
+                ...enrollment,
+                status: "BLOCKED" as const,
+              })) ??
+              []
+            ).map((enrollment) => ({
               label: enrollment.deviceName || "Biometric enrollment",
               value: (
                 <div className="grid gap-1">
-                  <span>Biometric sign-in blocked</span>
+                  <span>
+                    {enrollment.status === "BLOCKED"
+                      ? "Biometric enrollment blocked"
+                      : "Biometrics enrolled"}
+                  </span>
+                  <span className="text-xs text-muted-foreground">
+                    No matching device verification record
+                  </span>
                   {enrollment.lastUsedAt && (
                     <span className="text-xs text-muted-foreground">
                       Last biometric sign-in <DateTime value={enrollment.lastUsedAt} />
@@ -312,7 +363,7 @@ export function UserOverview({ user }: { user: UserDetail }) {
               label: "Referred by",
               value: user.referredById ? (
                 <Link href={`/users/${user.referredById}`} className="hover:underline">
-                  View referrer
+                  {referrerName || "View referrer"}
                 </Link>
               ) : null,
             },

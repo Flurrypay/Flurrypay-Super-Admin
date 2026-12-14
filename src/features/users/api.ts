@@ -50,6 +50,25 @@ export const userDetailSchema = z.object({
   dateOfBirth: nullableString,
   referralCode: nullableString,
   referredById: nullableString,
+  referrer: z
+    .object({
+      id: z.string(),
+      firstName: nullableString,
+      lastName: nullableString,
+      userName: nullableString,
+    })
+    .nullish(),
+  recordedPendingWelcomeBonus: decimal.optional(),
+  unmatchedBiometricEnrollments: z
+    .array(
+      z.object({
+        id: z.string(),
+        deviceName: nullableString,
+        lastUsedAt: timestamp,
+        status: z.enum(["BLOCKED", "ENABLED"]),
+      }),
+    )
+    .optional(),
   reasonForBlock: nullableString,
   blockedBiometricDevices: z.number().optional(),
   revokedDevices: z.number().optional(),
@@ -75,6 +94,8 @@ export const userDetailSchema = z.object({
         revokedAt: timestamp,
         revokedReason: nullableString,
         lastSeenAt: timestamp,
+        biometricEnrollment: z.enum(["BLOCKED", "ENABLED", "NOT_REGISTERED"]).optional(),
+        lastBiometricSignInAt: timestamp,
       }),
     )
     .optional(),
