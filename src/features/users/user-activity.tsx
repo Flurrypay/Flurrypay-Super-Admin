@@ -1,7 +1,7 @@
 "use client";
 
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { ActivityIcon, SearchIcon } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { ActivityIcon, ChevronRightIcon, SearchIcon } from "lucide-react";
 import { useState } from "react";
 
 import { Pagination } from "@/components/data-table/pagination";
@@ -16,6 +16,61 @@ import { humanizeEnum } from "@/lib/format";
 
 import { fetchUserActivity } from "./api";
 
+// Legacy metadata may contain private payloads. Only display known diagnostic fields.
+const visibleFields = new Set([
+  "outcome",
+  "steps",
+  "providerMatch",
+  "missingNinFields",
+  "missingBvnFields",
+  "providerFailedChecks",
+  "stage",
+  "errorCode",
+  "failedChecks",
+  "comparison",
+  "provider",
+  "fallbackFrom",
+  "nameSource",
+  "confidence",
+  "nameScore",
+  "dobScore",
+  "phoneScore",
+  "genderScore",
+  "addressScore",
+  "method",
+  "endpoint",
+  "httpStatus",
+  "durationMs",
+  "requestId",
+  "amount",
+  "coin",
+  "currency",
+  "reference",
+  "transactionId",
+  "attempts",
+  "os",
+  "status",
+  "reason",
+  "type",
+  "network",
+  "fee",
+  "asset",
+  "timestamp",
+]);
+
+const fieldLabels: Record<string, string> = {
+  httpStatus: "HTTP status",
+  durationMs: "Duration (ms)",
+  requestId: "Request ID",
+  dobScore: "Date of birth score",
+  missingNinFields: "Missing or invalid NIN fields",
+  missingBvnFields: "Missing or invalid BVN fields",
+  providerFailedChecks: "Provider checks that failed",
+  providerMatch: "Provider match flag",
+  comparison: "BVN and NIN comparison",
+  outcome: "Request outcome",
+  confidence: "Confidence (%)",
+};
 const SECURITY_ACTIONS =
   /LOGIN_FAILED|NEW_DEVICE|LOCKED|PIN_FAILED|SESSION_REVOKED|TWO_FA_DISABLED|PASSWORD/;
 
@@ -34,7 +89,7 @@ export function UserActivity({ userId }: { userId: string }) {
     queryKey: ["user-activity", userId, page, pageSize, search],
     queryFn: ({ signal }) =>
       fetchUserActivity(userId, { limit: pageSize, offset: (page - 1) * pageSize, search }, signal),
-    placeholderData: keepPreviousData,
+    placeholderData: (previous, query) => (query?.queryKey[1] === userId ? previous : undefined),
   });
 
   if (result.isPending) return <Skeleton className="h-64" />;
@@ -59,7 +114,7 @@ export function UserActivity({ userId }: { userId: string }) {
           <SearchIcon className="absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
           <Input
             type="search"
-            placeholder="Search activity by action, IP, device..."
+            placeholder="Search actions, outcomes, IDs…"
             value={search}
             onChange={(e) => {
               setSearch(e.target.value);
@@ -76,26 +131,76 @@ export function UserActivity({ userId }: { userId: string }) {
       </div>
       <ol className="divide-y rounded-md border bg-card" aria-label="Customer activity">
         {result.data.logs.map((log) => (
-          <li
-            key={log.id}
-            className="flex flex-wrap items-center gap-x-4 gap-y-1 px-3 py-2 text-sm"
-          >
-            <DateTime value={log.createdAt} className="w-40 text-muted-foreground" />
-            <Badge tone={SECURITY_ACTIONS.test(log.action) ? "warning" : "neutral"}>
-              {log.metadata?.method === "biometrics"
-                ? BIOMETRIC_DENIAL_LABELS.get(String(log.metadata.reason)) ||
-                  humanizeEnum(log.action)
-                : humanizeEnum(log.action)}
-            </Badge>
-            {log.ipAddress && (
-              <span className="font-mono text-xs text-muted-foreground">{log.ipAddress}</span>
-            )}
-            {log.location && log.location !== "Unknown" && (
-              <span className="text-xs text-muted-foreground">{log.location}</span>
-            )}
-            {log.deviceInfo && (
-              <span className="truncate text-xs text-muted-foreground">{log.deviceInfo}</span>
-            )}
+          <li key={log.id}>
+            <details className="group">
+              <summary className="flex cursor-pointer list-none items-center gap-2 rounded-md hover:bg-muted/50 focus-visible:ring-2 [&::-webkit-details-marker]:hidden">
+                <ChevronRightIcon className="ml-3 size-4 shrink-0 text-muted-foreground group-open:rotate-90" />
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 px-3 py-2 text-sm">
+                  <DateTime value={log.createdAt} className="w-40 text-muted-foreground" />
+                  <Badge tone={SECURITY_ACTIONS.test(log.action) ? "warning" : "neutral"}>
+                    {log.metadata?.method === "biometrics"
+                      ? BIOMETRIC_DENIAL_LABELS.get(String(log.metadata.reason)) ||
+                        humanizeEnum(log.action)
+                      : humanizeEnum(log.action)}
+                  </Badge>
+                  {typeof log.metadata?.outcome === "string" && (
+                    <Badge
+                      tone={
+                        log.metadata.outcome === "Succeeded"
+                          ? "success"
+                          : log.metadata.outcome === "Failed"
+                            ? "danger"
+                            : "warning"
+                      }
+                    >
+                      {log.metadata.outcome}
+                    </Badge>
+                  )}
+                  {typeof log.metadata?.failedChecks === "string" && (
+                    <span className="text-xs text-destructive">{log.metadata.failedChecks}</span>
+                  )}
+                  {log.ipAddress && (
+                    <span className="font-mono text-xs text-muted-foreground">{log.ipAddress}</span>
+                  )}
+                  {log.location && log.location !== "Unknown" && (
+                    <span className="text-xs text-muted-foreground">{log.location}</span>
+                  )}
+                  {log.deviceInfo && (
+                    <span className="truncate text-xs text-muted-foreground">{log.deviceInfo}</span>
+                  )}
+                </div>
+              </summary>
+              <dl className="grid gap-x-6 gap-y-3 border-t bg-muted/30 px-5 py-4 text-sm sm:grid-cols-2 lg:grid-cols-3">
+                {Object.entries({
+                  "Activity ID": log.id,
+                  "Recorded at (UTC)": log.createdAt,
+                  "IP address": log.ipAddress,
+                  Device: log.deviceInfo,
+                  Location: log.location,
+                  ...Object.fromEntries(
+                    Object.entries(log.metadata ?? {})
+                      .filter(
+                        ([key, value]) =>
+                          visibleFields.has(key) &&
+                          ["string", "number", "boolean"].includes(typeof value),
+                      )
+                      .map(([key, value]) => [
+                        fieldLabels[key] ??
+                          key.replace(/([A-Z])/g, " $1").replace(/^./, (c) => c.toUpperCase()),
+                        String(value),
+                      ]),
+                  ),
+                }).map(
+                  ([label, value]) =>
+                    value != null && (
+                      <div key={label} className={label === "Steps" ? "col-span-full" : "min-w-0"}>
+                        <dt className="text-xs text-muted-foreground">{label}</dt>
+                        <dd className="mt-1 font-medium break-words">{value}</dd>
+                      </div>
+                    ),
+                )}
+              </dl>
+            </details>
           </li>
         ))}
       </ol>
