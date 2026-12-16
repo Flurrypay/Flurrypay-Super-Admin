@@ -135,3 +135,13 @@ describe("transaction flags", () => {
     expect(flagged.status).toBe("COMPLETED");
   });
 });
+
+describe("payout evidence", () => {
+  it("uses confirmed FalconPay evidence on legacy withdrawals only", () => {
+    const legacy = { provider: "SafeHaven", reference: "TRANSFER_example", status: "FAILED" };
+    expect(transaction({ ...legacy, failureCode: "FALCONPAY_FAILED" }).provider).toBe("FalconPay");
+    expect(transaction(legacy).provider).toBe("Unconfirmed (legacy record)");
+    expect(transaction({ ...legacy, transactionType: "FIAT_DEPOSIT" }).provider).toBe("SafeHaven");
+    expect(transaction({ ...legacy, provider: "nomba" }).provider).toBe("nomba");
+  });
+});

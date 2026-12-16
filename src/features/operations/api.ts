@@ -71,7 +71,9 @@ export const providerStatusSchema = z.object({
   providerStatus: z.string().catch(""),
   rawStatus: nullableString.optional(),
   providerMessage: nullableString.optional(),
-  settlementDebited: z.boolean().catch(false),
+  settlementDebited: z.boolean().nullish().catch(null),
+  providerReference: nullableString.optional(),
+  providerStatusCode: nullableString.optional(),
   canRefund: z.boolean().catch(false),
   customer: z
     .object({

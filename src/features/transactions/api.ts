@@ -119,76 +119,91 @@ const walletMovementSchema = z.object({
 });
 export type WalletMovement = z.output<typeof walletMovementSchema>;
 
-export const transactionSchema = z.object({
-  id: z.string(),
-  userId: z.string(),
-  transactionType: z.string(),
-  status: z.string(),
-  title: nullableString,
-  description: nullableString,
-  amount: decimal,
-  currency: nullableString,
-  currencyType: nullableString,
-  fromCurrency: nullableString,
-  fromAmount: decimal,
-  toCurrency: nullableString,
-  toAmount: decimal,
-  exchangeRate: decimal,
-  fee: decimal,
-  feeCurrency: nullableString,
-  reference: nullableString,
-  externalId: nullableString,
-  provider: nullableString,
-  walletAddress: nullableString,
-  recipientAddress: nullableString,
-  senderAddress: nullableString,
-  transactionHash: nullableString,
-  network: nullableString,
-  phoneNumber: nullableString,
-  meterNumber: nullableString,
-  customerName: nullableString,
-  failureReason: nullableString,
-  failureCode: nullableString,
-  failureOurFault: z.boolean().nullish(),
-  reversedAt: timestamp,
-  reversedAmount: decimal,
-  reversalReason: nullableString,
-  reversedByAdminId: nullableString,
-  // ── Admin flag ─────────────────────────────────────────────────────
-  // Internal only: none of this is shown to the customer, and the API does not
-  // expose it on any customer-facing endpoint.
-  flaggedAt: timestamp,
-  flagReason: nullableString,
-  flagSeverity: nullableString,
-  flagNote: nullableString,
-  flaggedByAdminId: nullableString,
-  flagClearedAt: timestamp,
-  flagClearedByAdminId: nullableString,
-  flagResolution: nullableString,
-  /**
-   * The naira balance either side of this transaction. See walletMovementSchema.
-   *
-   * Normalised to null rather than left as `undefined` when the key is absent,
-   * so "no movement" is one value instead of two. Every consumer would
-   * otherwise have to handle both, and one of them eventually would not.
-   */
-  walletMovement: walletMovementSchema
-    .nullish()
-    .catch(null)
-    .transform((value) => value ?? null),
-  createdAt: timestamp,
-  updatedAt: timestamp,
-  user: z
-    .object({
-      id: z.string(),
-      email: z.string(),
-      firstName: z.string().catch(""),
-      lastName: z.string().catch(""),
-    })
-    .nullish()
-    .catch(null),
-  metadata: z.record(z.string(), z.unknown()).nullish().catch(null),
-});
+export const transactionSchema = z
+  .object({
+    id: z.string(),
+    userId: z.string(),
+    transactionType: z.string(),
+    status: z.string(),
+    title: nullableString,
+    description: nullableString,
+    amount: decimal,
+    currency: nullableString,
+    currencyType: nullableString,
+    fromCurrency: nullableString,
+    fromAmount: decimal,
+    toCurrency: nullableString,
+    toAmount: decimal,
+    exchangeRate: decimal,
+    fee: decimal,
+    feeCurrency: nullableString,
+    reference: nullableString,
+    externalId: nullableString,
+    provider: nullableString,
+    walletAddress: nullableString,
+    recipientAddress: nullableString,
+    senderAddress: nullableString,
+    transactionHash: nullableString,
+    network: nullableString,
+    phoneNumber: nullableString,
+    meterNumber: nullableString,
+    customerName: nullableString,
+    failureReason: nullableString,
+    failureCode: nullableString,
+    failureDetail: nullableString,
+    failureOurFault: z.boolean().nullish(),
+    reversedAt: timestamp,
+    reversedAmount: decimal,
+    reversalReason: nullableString,
+    reversedByAdminId: nullableString,
+    // ── Admin flag ─────────────────────────────────────────────────────
+    // Internal only: none of this is shown to the customer, and the API does not
+    // expose it on any customer-facing endpoint.
+    flaggedAt: timestamp,
+    flagReason: nullableString,
+    flagSeverity: nullableString,
+    flagNote: nullableString,
+    flaggedByAdminId: nullableString,
+    flagClearedAt: timestamp,
+    flagClearedByAdminId: nullableString,
+    flagResolution: nullableString,
+    /**
+     * The naira balance either side of this transaction. See walletMovementSchema.
+     *
+     * Normalised to null rather than left as `undefined` when the key is absent,
+     * so "no movement" is one value instead of two. Every consumer would
+     * otherwise have to handle both, and one of them eventually would not.
+     */
+    walletMovement: walletMovementSchema
+      .nullish()
+      .catch(null)
+      .transform((value) => value ?? null),
+    createdAt: timestamp,
+    updatedAt: timestamp,
+    user: z
+      .object({
+        id: z.string(),
+        email: z.string(),
+        firstName: z.string().catch(""),
+        lastName: z.string().catch(""),
+      })
+      .nullish()
+      .catch(null),
+    metadata: z.record(z.string(), z.unknown()).nullish().catch(null),
+  })
+  .transform((tx) => {
+    if (tx.transactionType !== "FIAT_WITHDRAWAL") return tx;
+    const provider = tx.provider?.toLowerCase();
+    const falcon =
+      provider === "falconpay" ||
+      tx.failureCode?.startsWith("FALCONPAY_") ||
+      tx.externalId?.startsWith("FalconPay-") ||
+      Boolean(tx.metadata?.falconPayData || tx.metadata?.falconPayError);
+    if (falcon) return { ...tx, provider: "FalconPay" };
+    if (provider === "safehaven" && tx.reference?.startsWith("TRANSFER_"))
+      return { ...tx, provider: "Unconfirmed (legacy record)" };
+    return tx;
+  });
 export type Transaction = z.output<typeof transactionSchema>;
 
 /**

@@ -122,7 +122,7 @@ export function ResolvePendingDialog({
       return (
         <Badge tone="danger" className="gap-1 font-semibold">
           <XCircleIcon className="size-3.5" />
-          {s === "NOT_FOUND" ? "NOT SENT (NOT ON SWITCH)" : "FAILED ON SWITCH"}
+          {s === "NOT_FOUND" ? "NOT FOUND · UNCONFIRMED" : "FAILED ON SWITCH"}
         </Badge>
       );
     }
@@ -214,7 +214,7 @@ export function ResolvePendingDialog({
                         Payout Provider
                       </span>
                       <span className="font-bold text-foreground uppercase">
-                        {providerData.provider || "Nomba"}
+                        {providerData.provider || "Unconfirmed"}
                       </span>
                     </div>
                     <div className="rounded-lg border bg-background/80 p-2.5">
@@ -230,10 +230,24 @@ export function ResolvePendingDialog({
                         providerData.settlementDebited ? "text-amber-600" : "text-emerald-600"
                       }`}
                     >
-                      {providerData.settlementDebited ? "Yes (Deducted)" : "No (Untouched)"}
+                      {providerData.settlementDebited == null
+                        ? "Unconfirmed"
+                        : providerData.settlementDebited
+                          ? "Yes"
+                          : "No net debit"}
                     </span>
                   </div>
 
+                  {providerData.providerReference && (
+                    <p className="text-xs break-all">
+                      Provider reference · {providerData.providerReference}
+                    </p>
+                  )}
+                  {providerData.providerStatusCode && (
+                    <p className="text-xs">
+                      Provider status code · {providerData.providerStatusCode}
+                    </p>
+                  )}
                   {providerData.destination && (
                     <div className="space-y-0.5 rounded-lg border bg-background/80 px-3 py-2">
                       <span className="block text-[11px] text-muted-foreground">Destination:</span>
@@ -327,7 +341,7 @@ export function ResolvePendingDialog({
           required: true,
           minLength: 5,
           label: "Reason for refund",
-          hint: "e.g. Verified switch failure, provider status NOT_FOUND",
+          hint: "e.g. Provider confirmed failed delivery and returned funds",
         }}
         stepUp={{ twoFactor: true }}
         onConfirm={async (values) => {

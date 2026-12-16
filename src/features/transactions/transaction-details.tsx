@@ -1,5 +1,6 @@
 "use client";
 
+import { useQuery } from "@tanstack/react-query";
 import {
   CheckCircle2Icon,
   FlagIcon,
@@ -17,6 +18,8 @@ import { Identifier } from "@/components/format/identifier";
 import { resolveStatus, StatusBadge } from "@/components/status/status-badge";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { checkProviderStatus } from "@/features/operations/api";
 import { humanizeEnum } from "@/lib/format";
 
 import { isFlagged, type Transaction } from "./api";
@@ -40,7 +43,16 @@ export function TransactionDetails({
   );
   const hasBill = Boolean(tx.phoneNumber || tx.meterNumber || tx.customerName);
 
-  const falconPayError = tx.metadata?.falconPayError;
+  const isFalcon = tx.provider === "FalconPay";
+  const lookup = useQuery({
+    queryKey: ["failed-payout-status", tx.reference],
+    queryFn: ({ signal }) => checkProviderStatus(tx.reference ?? "", signal),
+    enabled: false,
+    retry: false,
+  });
+  const live = lookup.data;
+  const statusCode = live?.providerStatusCode ?? tx.metadata?.providerStatusCode;
+  const falconPayError = (isFalcon && tx.failureDetail) || tx.metadata?.falconPayError;
   const providerReason =
     typeof falconPayError === "string" && falconPayError.trim() !== "Transfer declined by provider"
       ? falconPayError.trim()
@@ -102,6 +114,7 @@ export function TransactionDetails({
             {tx.failureReason && providerReason && (
               <span>FalconPay reported “{providerReason}”</span>
             )}
+            {isFalcon && !providerReason && <span>No specific failure reason was recorded.</span>}
             {tx.failureOurFault === true && "Recorded as a platform-side failure. "}
             {tx.failureOurFault === false && "Recorded as a customer or provider-side failure. "}
             <span>
@@ -337,6 +350,32 @@ export function TransactionDetails({
         </DetailSection>
       )}
 
+      {isFalcon && tx.status === "FAILED" && tx.reference && (
+        <DetailSection title="FalconPay status">
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={lookup.isFetching}
+            onClick={() => void lookup.refetch()}
+          >
+            {lookup.isFetching ? "Checking…" : "Check FalconPay status"}
+          </Button>
+          {lookup.isError ? (
+            <p role="alert" className="mt-2 text-sm">
+              Could not confirm the latest provider status.
+            </p>
+          ) : (
+            live && (
+              <p className="mt-2 text-sm">
+                {live.providerStatus} · {live.providerMessage}
+              </p>
+            )
+          )}
+          {(typeof statusCode === "number" || typeof statusCode === "string") && (
+            <p className="mt-2 text-xs">Provider status code · {statusCode}</p>
+          )}
+        </DetailSection>
+      )}
       <DetailSection title="Identifiers">
         <DetailList
           items={[
@@ -344,7 +383,12 @@ export function TransactionDetails({
             { label: "Provider", value: tx.provider },
             {
               label: "Provider reference",
-              value: <Identifier value={tx.externalId} label="provider reference" />,
+              value: (
+                <Identifier
+                  value={live?.providerReference ?? tx.externalId}
+                  label="provider reference"
+                />
+              ),
             },
             {
               label: "Failure code",
