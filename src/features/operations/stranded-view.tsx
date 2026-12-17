@@ -256,6 +256,10 @@ export function StrandedView() {
               </DropdownMenuItem>
               <DropdownMenuItem
                 onSelect={() => {
+                  if (["FIAT_WITHDRAWAL", "WALLET_WITHDRAWAL"].includes(r.transactionType)) {
+                    setResolveRow(r);
+                    return;
+                  }
                   setPending({ row: r, action: "delivered" });
                 }}
               >
@@ -265,6 +269,10 @@ export function StrandedView() {
               <DropdownMenuItem
                 variant="destructive"
                 onSelect={() => {
+                  if (["FIAT_WITHDRAWAL", "WALLET_WITHDRAWAL"].includes(r.transactionType)) {
+                    setResolveRow(r);
+                    return;
+                  }
                   setPending({ row: r, action: "refund" });
                 }}
               >

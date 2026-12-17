@@ -71,6 +71,17 @@ export function ResolvePendingDialog({
   });
 
   const providerData = statusQuery.data;
+  const verified =
+    statusQuery.isSuccess &&
+    !statusQuery.isFetching &&
+    providerData?.reference === reference &&
+    !providerData.reversedAt;
+  const canRefund =
+    verified &&
+    providerData.canRefund &&
+    providerData.settlementDebited === false &&
+    ["FAILED", "REVERSED"].includes(providerData.providerStatus);
+  const delivered = verified && providerData.providerStatus === "SUCCESS";
 
   const refundMutation = useMutation({
     mutationFn: async ({ note, twoFACode }: { note: string; twoFACode: string }) => {
@@ -118,18 +129,18 @@ export function ResolvePendingDialog({
         </Badge>
       );
     }
-    if (s === "FAILED" || s === "NOT_FOUND" || s === "REVERSED") {
+    if (s === "FAILED" || s === "REVERSED") {
       return (
         <Badge tone="danger" className="gap-1 font-semibold">
           <XCircleIcon className="size-3.5" />
-          {s === "NOT_FOUND" ? "NOT FOUND · UNCONFIRMED" : "FAILED ON SWITCH"}
+          {s === "REVERSED" ? "REVERSED" : "FAILED"}
         </Badge>
       );
     }
     return (
       <Badge tone="warning" className="gap-1 font-semibold">
         <AlertCircleIcon className="size-3.5" />
-        {s || "PENDING SWITCH VERIFICATION"}
+        {s === "NOT_FOUND" ? "No match found" : s || "Unconfirmed"}
       </Badge>
     );
   };
@@ -137,15 +148,14 @@ export function ResolvePendingDialog({
   return (
     <>
       <Dialog open={open && confirmAction === null} onOpenChange={onOpenChange}>
-        <DialogContent className="max-w-md sm:max-w-lg">
+        <DialogContent className="max-h-[90dvh] max-w-md overflow-y-auto sm:max-w-lg">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <RefreshCwIcon className="size-5 text-primary" />
               Resolve Pending Transaction
             </DialogTitle>
             <DialogDescription>
-              Verify payout ground truth directly with the payout provider switch and resolve this
-              transfer.
+              Check the payout provider’s records before resolving this transfer.
             </DialogDescription>
           </DialogHeader>
 
@@ -154,7 +164,9 @@ export function ResolvePendingDialog({
             <div className="space-y-1.5 rounded-lg border bg-muted/40 p-3 font-mono text-xs">
               <div className="flex items-center justify-between text-muted-foreground">
                 <span>Reference:</span>
-                <span className="font-semibold text-foreground select-all">{reference}</span>
+                <span className="min-w-0 text-right font-semibold break-all text-foreground select-all">
+                  {reference}
+                </span>
               </div>
               {amount != null && (
                 <div className="flex items-center justify-between text-muted-foreground">
@@ -177,7 +189,7 @@ export function ResolvePendingDialog({
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2 text-sm font-semibold">
                   <ShieldCheckIcon className="size-4 text-primary" />
-                  Provider Switch Ground Truth
+                  Payout verification
                 </div>
                 <Button
                   variant="outline"
@@ -208,7 +220,7 @@ export function ResolvePendingDialog({
                 </div>
               ) : providerData ? (
                 <div className="space-y-2 text-xs">
-                  <div className="grid grid-cols-2 gap-2">
+                  <div className="grid gap-2 sm:grid-cols-2">
                     <div className="rounded-lg border bg-background/80 p-2.5">
                       <span className="block text-[11px] text-muted-foreground">
                         Payout Provider
@@ -218,16 +230,18 @@ export function ResolvePendingDialog({
                       </span>
                     </div>
                     <div className="rounded-lg border bg-background/80 p-2.5">
-                      <span className="block text-[11px] text-muted-foreground">Switch Status</span>
+                      <span className="block text-[11px] text-muted-foreground">Payout status</span>
                       <div className="mt-1">{getStatusBadge(providerData.providerStatus)}</div>
                     </div>
                   </div>
 
                   <div className="flex items-center justify-between rounded-lg border bg-background/80 px-3 py-2">
-                    <span className="text-muted-foreground">Settlement Float Debited:</span>
+                    <span className="text-muted-foreground">Settlement debit</span>
                     <span
                       className={`font-semibold ${
-                        providerData.settlementDebited ? "text-amber-600" : "text-emerald-600"
+                        providerData.settlementDebited === false
+                          ? "text-emerald-600"
+                          : "text-amber-600"
                       }`}
                     >
                       {providerData.settlementDebited == null
@@ -265,10 +279,22 @@ export function ResolvePendingDialog({
                     </div>
                   )}
 
+                  {providerData.merchantTxRef && (
+                    <p className="break-all">
+                      Merchant reference ·{" "}
+                      <span className="font-mono select-all">{providerData.merchantTxRef}</span>
+                    </p>
+                  )}
+                  {!canRefund && !delivered && !statusQuery.isFetching && (
+                    <p role="status" className="rounded-lg border p-2.5 font-medium">
+                      Keep this transfer pending. Recheck the status or ask the provider to trace
+                      the merchant reference before refunding or resending.
+                    </p>
+                  )}
                   {providerData.providerMessage && (
                     <div className="rounded-lg border bg-background/80 p-2.5 text-[11px] leading-relaxed text-muted-foreground">
                       <span className="mb-0.5 block font-semibold text-foreground">
-                        Provider Message:
+                        Lookup details
                       </span>
                       {providerData.providerMessage}
                     </div>
@@ -287,6 +313,7 @@ export function ResolvePendingDialog({
               <>
                 <Button
                   variant="destructive"
+                  disabled={!canRefund}
                   className="gap-1.5 sm:flex-1"
                   onClick={() => {
                     setConfirmAction("refund");
@@ -298,13 +325,16 @@ export function ResolvePendingDialog({
 
                 <Button
                   variant="outline"
+                  disabled={!delivered || providerData.status === "COMPLETED"}
                   className="gap-1.5 sm:flex-1"
                   onClick={() => {
                     setConfirmAction("delivered");
                   }}
                 >
                   <CheckCircle2Icon className="size-4 text-emerald-600" />
-                  Mark Delivered
+                  {delivered && providerData.status === "COMPLETED"
+                    ? "Delivered"
+                    : "Mark Delivered"}
                 </Button>
               </>
             )}
