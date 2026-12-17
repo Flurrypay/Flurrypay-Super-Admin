@@ -25,6 +25,7 @@ import { humanizeEnum } from "@/lib/format";
 import { isFlagged, type Transaction } from "./api";
 import { TransactionType } from "./columns";
 import { flagReasonLabel, flagSeverityLabel, flagSeverityTone, TRANSACTION_STATUS } from "./labels";
+import { PayoutOutcome } from "./payout-outcome";
 
 /** Everything the ledger records about one transaction, grouped by concern. */
 export function TransactionDetails({
@@ -43,7 +44,9 @@ export function TransactionDetails({
   );
   const hasBill = Boolean(tx.phoneNumber || tx.meterNumber || tx.customerName);
 
-  const isFalcon = tx.provider === "FalconPay";
+  const isFalcon =
+    tx.provider === "FalconPay" &&
+    ["FIAT_WITHDRAWAL", "WALLET_WITHDRAWAL"].includes(tx.transactionType);
   const lookup = useQuery({
     queryKey: ["failed-payout-status", tx.reference],
     queryFn: ({ signal }) => checkProviderStatus(tx.reference ?? "", signal),
@@ -108,21 +111,22 @@ export function TransactionDetails({
         <Alert tone="danger">
           <TriangleAlertIcon aria-hidden />
           <AlertTitle>
-            {tx.failureReason || providerReason || "Failed without a recorded reason"}
+            {isFalcon
+              ? "FlurryPay recorded a failed bank transfer"
+              : tx.failureReason || providerReason || "Failed without a recorded reason"}
           </AlertTitle>
           <AlertDescription className="grid gap-1">
-            {tx.failureReason && providerReason && (
-              <span>FalconPay reported “{providerReason}”</span>
+            {isFalcon && providerReason && <span>Recorded failure detail · {providerReason}</span>}
+            {isFalcon && !providerReason && (
+              <span>{tx.failureReason || "No specific failure reason was recorded."}</span>
             )}
-            {isFalcon && !providerReason && <span>No specific failure reason was recorded.</span>}
             {tx.failureOurFault === true && "Recorded as a platform-side failure. "}
-            {tx.failureOurFault === false && "Recorded as a customer or provider-side failure. "}
+
             <span>
               {tx.reversedAt ? (
                 tx.reversedAmount != null ? (
                   <>
-                    <Amount value={tx.reversedAmount} currency={tx.currency} /> returned to the
-                    wallet.
+                    Recorded reversal · <Amount value={tx.reversedAmount} currency={tx.currency} />
                   </>
                 ) : (
                   "A reversal is recorded. The returned amount is unavailable."
@@ -365,13 +369,9 @@ export function TransactionDetails({
               Could not confirm the latest provider status.
             </p>
           ) : (
-            live && (
-              <p className="mt-2 text-sm">
-                {live.providerStatus} · {live.providerMessage}
-              </p>
-            )
+            live && <PayoutOutcome data={live} />
           )}
-          {(typeof statusCode === "number" || typeof statusCode === "string") && (
+          {!live && (typeof statusCode === "number" || typeof statusCode === "string") && (
             <p className="mt-2 text-xs">Provider status code · {statusCode}</p>
           )}
         </DetailSection>

@@ -33,6 +33,8 @@ import {
   refundStranded,
 } from "@/features/operations/api";
 
+import { PayoutOutcome } from "./payout-outcome";
+
 interface ResolvePendingDialogProps {
   reference: string;
   localStatus: string;
@@ -256,31 +258,10 @@ export function ResolvePendingDialog({
                     </div>
                   </div>
 
-                  <div className="flex items-center justify-between rounded-lg border bg-background/80 px-3 py-2">
-                    <span className="text-muted-foreground">Settlement debit</span>
-                    <span
-                      className={`font-semibold ${
-                        providerData.settlementDebited === false
-                          ? "text-emerald-600"
-                          : "text-amber-600"
-                      }`}
-                    >
-                      {providerData.settlementDebited == null
-                        ? "Unconfirmed"
-                        : providerData.settlementDebited
-                          ? "Yes"
-                          : "No net debit"}
-                    </span>
-                  </div>
-
+                  <PayoutOutcome data={providerData} />
                   {providerData.providerReference && (
                     <p className="text-xs break-all">
                       Provider reference · {providerData.providerReference}
-                    </p>
-                  )}
-                  {providerData.providerStatusCode && (
-                    <p className="text-xs">
-                      Provider status code · {providerData.providerStatusCode}
                     </p>
                   )}
                   {providerData.destination && (
@@ -305,25 +286,6 @@ export function ResolvePendingDialog({
                       Merchant reference ·{" "}
                       <span className="font-mono select-all">{providerData.merchantTxRef}</span>
                     </p>
-                  )}
-                  {!canRefund && !delivered && !statusQuery.isFetching && (
-                    <p role="status" className="rounded-lg border p-2.5 font-medium">
-                      {providerData.reversedAt
-                        ? "Wallet reversal recorded. Review the ledger before taking any further action."
-                        : providerData.providerStatus === "NOT_FOUND"
-                          ? "The provider returned no record for this reference. Do not refund or resend. Request a trace using the merchant reference."
-                          : providerData.providerStatus === "FAILED"
-                            ? "The payout failed. Check settlement and the wallet ledger before approving a refund."
-                            : "Delivery is unconfirmed. Recheck before refunding or resending."}
-                    </p>
-                  )}
-                  {providerData.providerStatus !== "NOT_FOUND" && providerData.providerMessage && (
-                    <div className="rounded-lg border bg-background/80 p-2.5 text-[11px] leading-relaxed text-muted-foreground">
-                      <span className="mb-0.5 block font-semibold text-foreground">
-                        Lookup details
-                      </span>
-                      {providerData.providerMessage}
-                    </div>
                   )}
                 </div>
               ) : (

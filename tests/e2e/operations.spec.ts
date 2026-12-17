@@ -53,6 +53,10 @@ test.describe("operations", () => {
             status: "PROCESSING",
             reversedAt: null,
             providerStatus: returned ? "FAILED" : "NOT_FOUND",
+            wallet: { debit: 20000, credited: 0, refund: "NONE", hasNonFeeCredit: false },
+            lookupState: returned ? "MATCHED" : "EMPTY",
+            providerMessage: returned ? "Recipient bank unavailable" : null,
+            providerStatusCode: returned ? "TEST-91" : null,
             settlementDebited: returned ? false : null,
             canRefund: returned,
           },
@@ -78,6 +82,10 @@ test.describe("operations", () => {
 
     returned = true;
     await dialog.getByRole("button", { name: "Recheck" }).click();
+    await expect(dialog.getByText("Bank transfer failed")).toBeVisible();
+    await expect(dialog.getByText("Recipient bank unavailable")).toBeVisible();
+    await expect(dialog.getByText(/Provider code · TEST-91/)).toBeVisible();
+    await expect(dialog.getByText(/No linked credit recorded/)).toBeVisible();
     await refund.click();
     const confirm = dialog.getByRole("button", { name: "Refund Amount & Fee" });
     const reason = dialog.getByLabel("Reason for refund");
