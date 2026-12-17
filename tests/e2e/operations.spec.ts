@@ -52,6 +52,7 @@ test.describe("operations", () => {
             provider: "falconpay",
             status: "PROCESSING",
             reversedAt: null,
+            merchantTxRef: "TXN_TRANSFER_1797518014734_demo12345",
             providerStatus: returned ? "FAILED" : "NOT_FOUND",
             wallet: { debit: 20000, credited: 0, refund: "NONE", hasNonFeeCredit: false },
             lookupState: returned ? "MATCHED" : "EMPTY",
@@ -73,8 +74,14 @@ test.describe("operations", () => {
     await page.getByRole("menuitem", { name: "Refund to customer" }).click();
     const dialog = page.getByRole("dialog");
     await expect(dialog.getByText("processing", { exact: true })).toBeVisible();
-    await expect(dialog.getByText("Trace required")).toBeVisible();
-    await expect(dialog.getByText(/provider returned no record/)).toBeVisible();
+    await expect(dialog.getByText("Refund blocked")).toBeVisible();
+    await expect(dialog.getByText(/FalconPay found no matching transfer/)).toBeVisible();
+    await expect(dialog.getByText("Unknown", { exact: true })).toBeVisible();
+    await expect(dialog.getByRole("button", { name: "Copy trace request" })).toBeVisible();
+    for (const width of [390, 1280]) {
+      await page.setViewportSize({ width, height: 800 });
+      await expect.poll(() => dialog.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
+    }
     const refund = dialog.getByRole("button", { name: "Refund to Customer Wallet" });
     await expect(refund).toBeDisabled();
     await expect(dialog.getByRole("button", { name: "Mark Delivered" })).toBeDisabled();

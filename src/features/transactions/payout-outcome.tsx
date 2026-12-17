@@ -7,16 +7,69 @@ export function PayoutOutcome({ data }: { data: ProviderStatus }) {
   const failed = ["FAILED", "REVERSED"].includes(providerStatus);
   const paid = providerStatus === "SUCCESS";
   const conflict = paid && (data.reversedAt || wallet?.hasNonFeeCredit);
+  if (providerStatus === "NOT_FOUND" && !stopped) {
+    const provider =
+      data.provider.toLowerCase() === "falconpay" ? "FalconPay" : data.provider || "The provider";
+    return (
+      <section role="status" className="overflow-hidden rounded-xl border text-sm">
+        <div className="space-y-1 bg-amber-500/10 p-4">
+          <h3 className="text-base font-semibold">Refund blocked</h3>
+          <p>
+            {provider} found no matching transfer. We cannot tell whether the recipient received the
+            money.
+          </p>
+        </div>
+        <dl className="divide-y px-4">
+          <div className="flex flex-wrap justify-between gap-2 py-3">
+            <dt className="text-muted-foreground">Debited from wallet</dt>
+            <dd className="font-semibold">
+              {wallet ? <Amount value={wallet.debit} currency="NGN" /> : "Unable to verify"}
+            </dd>
+          </div>
+          <div className="flex flex-wrap justify-between gap-2 py-3">
+            <dt className="text-muted-foreground">Refund recorded</dt>
+            <dd className="font-semibold">
+              {!wallet ? (
+                "Unable to verify"
+              ) : wallet.refund === "NONE" ? (
+                data.reversedAt ? (
+                  "Reversal marked, credit missing"
+                ) : (
+                  "No"
+                )
+              ) : (
+                <>
+                  <Amount value={wallet.credited} currency="NGN" /> ({wallet.refund.toLowerCase()})
+                </>
+              )}
+            </dd>
+          </div>
+          <div className="flex flex-wrap justify-between gap-2 py-3">
+            <dt className="text-muted-foreground">Recipient paid?</dt>
+            <dd className="font-semibold">Unknown</dd>
+          </div>
+        </dl>
+        <div className="space-y-1 border-t bg-muted/30 p-4">
+          <h4 className="font-semibold">Next step</h4>
+          <p>
+            Ask {provider} to trace the merchant reference and confirm whether the bank credited the
+            recipient.{" "}
+            {wallet?.refund === "FULL"
+              ? "The wallet already received the full debit."
+              : "Refunding now could pay the customer twice."}
+          </p>
+        </div>
+      </section>
+    );
+  }
   const title = conflict
     ? "Delivery confirmed with a possible wallet refund. Review immediately."
     : paid
       ? "Provider confirmed delivery"
       : failed
         ? "Bank transfer failed"
-        : providerStatus === "NOT_FOUND"
-          ? stopped
-            ? "Transfer stopped before submission"
-            : "No payout record for this reference"
+        : stopped
+          ? "Transfer stopped before submission"
           : lookupState === "UNAVAILABLE"
             ? "Provider check unavailable"
             : lookupState === "CONFLICT"
@@ -34,19 +87,17 @@ export function PayoutOutcome({ data }: { data: ProviderStatus }) {
           ? data.canRefund
             ? "FlurryPay did not send or queue this payout. The wallet debit is eligible for refund."
             : "FlurryPay did not submit the payout. Check the original debit and any existing refunds."
-          : providerStatus === "NOT_FOUND"
-            ? "The provider returned no record for this reference. Refund blocked. Ask the provider to trace the merchant reference and verify whether the bank was paid."
-            : wallet?.refund === "FULL"
-              ? "The full debit has been credited back. Do not refund again."
-              : data.reversedAt
-                ? "A reversal was recorded. Verify the wallet entries before taking further action."
-                : failed && data.canRefund
-                  ? "Settlement returned. Review the wallet debit before approving a refund."
-                  : failed && data.settlementDebited !== false
-                    ? "Settlement return is unconfirmed. Request a settlement trace before refunding."
-                    : failed
-                      ? "Review the existing wallet entries and transfer status before taking further action."
-                      : "Recheck the provider status before refunding or resending.";
+          : wallet?.refund === "FULL"
+            ? "The full debit has been credited back. Do not refund again."
+            : data.reversedAt
+              ? "A reversal was recorded. Verify the wallet entries before taking further action."
+              : failed && data.canRefund
+                ? "Settlement returned. Review the wallet debit before approving a refund."
+                : failed && data.settlementDebited !== false
+                  ? "Settlement return is unconfirmed. Request a settlement trace before refunding."
+                  : failed
+                    ? "Review the existing wallet entries and transfer status before taking further action."
+                    : "Recheck the provider status before refunding or resending.";
   return (
     <div
       role="status"

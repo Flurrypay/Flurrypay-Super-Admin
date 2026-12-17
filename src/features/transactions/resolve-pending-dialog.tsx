@@ -4,18 +4,16 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   AlertCircleIcon,
   CheckCircle2Icon,
+  CopyIcon,
   LoaderCircleIcon,
   RefreshCwIcon,
   RotateCcwIcon,
-  ShieldCheckIcon,
-  XCircleIcon,
 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
 import { ConfirmActionDialog } from "@/components/confirm/confirm-action-dialog";
 import { Amount } from "@/components/format/amount";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -130,187 +128,130 @@ export function ResolvePendingDialog({
     },
   });
 
-  const getStatusBadge = (statusStr: string) => {
-    const s = statusStr.toUpperCase();
-    if (s === "NOT_FOUND")
-      return (
-        <Badge tone={stopped ? "danger" : "warning"}>
-          {stopped ? "Not sent" : "Trace required"}
-        </Badge>
-      );
-    if (s === "SUCCESS" || s === "COMPLETED") {
-      return (
-        <Badge tone="success" className="gap-1 font-semibold">
-          <CheckCircle2Icon className="size-3.5" />
-          Delivered
-        </Badge>
-      );
+  const traceRequired = providerData?.providerStatus === "NOT_FOUND" && !stopped;
+  const copyTrace = async () => {
+    if (!providerData?.merchantTxRef) return;
+    const request = [
+      "Please trace this bank payout and confirm whether the recipient was credited.",
+      "Merchant reference: " + providerData.merchantTxRef,
+      providerData.amount > 0 && "Payout amount: NGN " + providerData.amount.toFixed(2),
+      providerData.destination?.bankName && "Bank: " + providerData.destination.bankName,
+      "Please provide the final settlement status, any reversal and the bank session ID if available.",
+    ]
+      .filter(Boolean)
+      .join("\n");
+    try {
+      await navigator.clipboard.writeText(request);
+      toast.success("Trace request copied. Send it to provider support.");
+    } catch {
+      toast.error("Copy the merchant reference below and send it to provider support.");
     }
-    if (s === "FAILED" || s === "REVERSED") {
-      return (
-        <Badge tone="danger" className="gap-1 font-semibold">
-          <XCircleIcon className="size-3.5" />
-          {s === "REVERSED" ? "REVERSED" : "FAILED"}
-        </Badge>
-      );
-    }
-    return (
-      <Badge tone="warning" className="gap-1 font-semibold">
-        <AlertCircleIcon className="size-3.5" />
-        {lookup === "UNAVAILABLE"
-          ? "Check unavailable"
-          : lookup === "CONFLICT"
-            ? "Match uncertain"
-            : lookup === "MATCHED" && s === "PENDING"
-              ? "Processing"
-              : "Awaiting verification"}
-      </Badge>
-    );
   };
 
   return (
     <>
       <Dialog open={open && confirmAction === null} onOpenChange={onOpenChange}>
-        <DialogContent className="max-h-[90dvh] max-w-md overflow-y-auto sm:max-w-lg">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <RefreshCwIcon className="size-5 text-primary" />
-              Resolve Pending Transaction
-            </DialogTitle>
+        <DialogContent className="max-h-[92dvh] grid-cols-[minmax(0,1fr)] gap-4 overflow-y-auto p-4 [overflow-wrap:anywhere] sm:max-w-xl sm:p-6">
+          <DialogHeader className="pr-7">
+            <DialogTitle>Review bank transfer</DialogTitle>
             <DialogDescription>
-              Check the payout provider’s records before resolving this transfer.
+              {amount != null && (
+                <Amount value={providerData?.amount || amount} currency={currency ?? "NGN"} />
+              )}
+              {customerName && <span> · {customerName}</span>}
             </DialogDescription>
           </DialogHeader>
-
-          <div className="space-y-4 py-2 text-sm">
-            {/* Transaction overview pill */}
-            <div className="space-y-1.5 rounded-lg border bg-muted/40 p-3 font-mono text-xs">
-              <div className="flex items-center justify-between text-muted-foreground">
-                <span>Reference:</span>
-                <span className="min-w-0 text-right font-semibold break-all text-foreground select-all">
-                  {reference}
-                </span>
-              </div>
-              <div className="flex items-center justify-between font-sans">
-                <span>FlurryPay status</span>
+          <div className="min-w-0 space-y-3 text-sm">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                FlurryPay status ·{" "}
                 <strong className="capitalize">
                   {currentStatus.toLowerCase().replaceAll("_", " ")}
                 </strong>
               </div>
-              {amount != null && (
-                <div className="flex items-center justify-between text-muted-foreground">
-                  <span>Amount:</span>
-                  <span className="font-semibold text-foreground">
-                    <Amount value={amount} currency="NGN" />
-                  </span>
-                </div>
-              )}
-              {customerName && (
-                <div className="flex items-center justify-between font-sans text-muted-foreground">
-                  <span>Customer:</span>
-                  <span className="font-medium text-foreground">{customerName}</span>
-                </div>
-              )}
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={statusQuery.isFetching}
+                onClick={() => void statusQuery.refetch()}
+              >
+                <RefreshCwIcon
+                  className={statusQuery.isFetching ? "size-3 animate-spin" : "size-3"}
+                />
+                {statusQuery.isFetching ? "Checking..." : "Recheck"}
+              </Button>
             </div>
-
-            {/* Provider Switch Verification Box */}
-            <div className="space-y-3 rounded-xl border border-primary/20 bg-primary/5 p-4">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2 text-sm font-semibold">
-                  <ShieldCheckIcon className="size-4 text-primary" />
-                  Payout verification
-                </div>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  disabled={statusQuery.isFetching}
-                  onClick={() => void statusQuery.refetch()}
-                  className="h-7 gap-1 text-xs"
-                >
-                  <RefreshCwIcon
-                    className={`size-3 ${statusQuery.isFetching ? "animate-spin" : ""}`}
-                  />
-                  {statusQuery.isFetching ? "Checking..." : "Recheck"}
-                </Button>
+            {statusQuery.isPending ? (
+              <div className="flex items-center justify-center gap-2 py-6 text-xs text-muted-foreground">
+                <LoaderCircleIcon className="size-4 animate-spin text-primary" />
+                Querying live payout switch status...
               </div>
-
-              {statusQuery.isPending ? (
-                <div className="flex items-center justify-center gap-2 py-6 text-xs text-muted-foreground">
-                  <LoaderCircleIcon className="size-4 animate-spin text-primary" />
-                  Querying live payout switch status...
+            ) : statusQuery.isError ? (
+              <div className="flex items-start gap-2 rounded-lg bg-destructive/10 p-3 text-xs text-destructive">
+                <AlertCircleIcon className="mt-0.5 size-4 shrink-0" />
+                <div>
+                  <span className="font-semibold">Provider outcome unavailable</span>
+                  <p className="mt-0.5 opacity-90">{statusQuery.error.message}</p>
                 </div>
-              ) : statusQuery.isError ? (
-                <div className="flex items-start gap-2 rounded-lg bg-destructive/10 p-3 text-xs text-destructive">
-                  <AlertCircleIcon className="mt-0.5 size-4 shrink-0" />
-                  <div>
-                    <span className="font-semibold">Provider outcome unavailable</span>
-                    <p className="mt-0.5 opacity-90">{statusQuery.error.message}</p>
-                  </div>
+              </div>
+            ) : providerData ? (
+              <div className="space-y-2 text-xs">
+                <PayoutOutcome data={providerData} />
+                {traceRequired && providerData.merchantTxRef && (
+                  <Button variant="outline" className="w-full" onClick={copyTrace}>
+                    <CopyIcon className="size-4" /> Copy trace request
+                  </Button>
+                )}
+                <div className="flex flex-wrap justify-between gap-1 pt-1">
+                  <span className="text-muted-foreground">Payout provider</span>
+                  <strong className="uppercase">{providerData.provider || "Unknown"}</strong>
                 </div>
-              ) : providerData ? (
-                <div className="space-y-2 text-xs">
-                  <div className="grid gap-2 sm:grid-cols-2">
-                    <div className="rounded-lg border bg-background/80 p-2.5">
-                      <span className="block text-[11px] text-muted-foreground">
-                        Payout Provider
-                      </span>
-                      <span className="font-bold text-foreground uppercase">
-                        {providerData.provider || "Unconfirmed"}
+                {providerData.providerReference && (
+                  <p className="text-xs break-all">
+                    Provider reference · {providerData.providerReference}
+                  </p>
+                )}
+                {providerData.destination && (
+                  <div className="space-y-0.5 rounded-lg border bg-background/80 px-3 py-2">
+                    <span className="block text-[11px] text-muted-foreground">Destination:</span>
+                    <div className="font-medium">
+                      {providerData.destination.bankName || "Bank"}{" "}
+                      <span className="font-mono text-muted-foreground">
+                        {providerData.destination.accountNumber}
                       </span>
                     </div>
-                    <div className="rounded-lg border bg-background/80 p-2.5">
-                      <span className="block text-[11px] text-muted-foreground">
-                        Provider outcome
-                      </span>
-                      <div className="mt-1">{getStatusBadge(providerData.providerStatus)}</div>
-                    </div>
-                  </div>
-
-                  <PayoutOutcome data={providerData} />
-                  {providerData.providerReference && (
-                    <p className="text-xs break-all">
-                      Provider reference · {providerData.providerReference}
-                    </p>
-                  )}
-                  {providerData.destination && (
-                    <div className="space-y-0.5 rounded-lg border bg-background/80 px-3 py-2">
-                      <span className="block text-[11px] text-muted-foreground">Destination:</span>
-                      <div className="font-medium">
-                        {providerData.destination.bankName || "Bank"}{" "}
-                        <span className="font-mono text-muted-foreground">
-                          {providerData.destination.accountNumber}
-                        </span>
+                    {providerData.destination.accountName && (
+                      <div className="text-[11px] text-muted-foreground">
+                        {providerData.destination.accountName}
                       </div>
-                      {providerData.destination.accountName && (
-                        <div className="text-[11px] text-muted-foreground">
-                          {providerData.destination.accountName}
-                        </div>
-                      )}
-                    </div>
-                  )}
+                    )}
+                  </div>
+                )}
 
-                  {providerData.merchantTxRef && (
-                    <p className="break-all">
-                      Merchant reference ·{" "}
-                      <span className="font-mono select-all">{providerData.merchantTxRef}</span>
-                    </p>
-                  )}
-                </div>
-              ) : (
-                <div className="py-4 text-center text-xs text-muted-foreground">
-                  Provider outcome unavailable. Recheck before taking action.
-                </div>
-              )}
-            </div>
+                {providerData.merchantTxRef && (
+                  <p className="break-all">
+                    Merchant reference ·{" "}
+                    <span className="font-mono select-all">{providerData.merchantTxRef}</span>
+                  </p>
+                )}
+              </div>
+            ) : (
+              <div className="py-4 text-center text-xs text-muted-foreground">
+                Provider outcome unavailable. Recheck before taking action.
+              </div>
+            )}
+            <p className="text-xs text-muted-foreground">
+              FlurryPay reference · <span className="font-mono select-all">{reference}</span>
+            </p>
           </div>
 
-          <DialogFooter className="flex flex-col gap-2 border-t pt-2 sm:flex-row">
+          <DialogFooter className="flex flex-col gap-2 border-t pt-3 sm:flex-row sm:flex-wrap">
             {canResolve && (
               <>
                 <Button
                   variant="destructive"
                   disabled={!canRefund}
-                  className="gap-1.5 sm:flex-1"
+                  className="h-auto min-h-9 gap-1.5 whitespace-normal sm:flex-auto"
                   onClick={() => {
                     setConfirmAction("refund");
                   }}
@@ -322,7 +263,7 @@ export function ResolvePendingDialog({
                 <Button
                   variant="outline"
                   disabled={!delivered || providerData.status === "COMPLETED"}
-                  className="gap-1.5 sm:flex-1"
+                  className="h-auto min-h-9 gap-1.5 whitespace-normal sm:flex-auto"
                   onClick={() => {
                     setConfirmAction("delivered");
                   }}
