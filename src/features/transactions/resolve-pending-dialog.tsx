@@ -78,18 +78,20 @@ export function ResolvePendingDialog({
   const currentStatus =
     (providerData?.reference === reference && providerData.status) || localStatus || "Unknown";
   const lookup = providerData?.lookupState;
+  const stopped = lookup === "NOT_SENT" && providerData?.providerStatus === "NOT_FOUND";
   const verified =
     statusQuery.isSuccess &&
     !statusQuery.isFetching &&
     providerData?.reference === reference &&
-    (!lookup || lookup === "MATCHED") &&
+    (!lookup || lookup === "MATCHED" || stopped) &&
     !providerData.reversedAt;
   const canRefund =
     verified &&
     ["PENDING", "PROCESSING"].includes(currentStatus) &&
     providerData.canRefund &&
-    providerData.settlementDebited === false &&
-    ["FAILED", "REVERSED"].includes(providerData.providerStatus);
+    ((stopped && currentStatus === "PENDING" && providerData.wallet?.refund === "NONE") ||
+      (providerData.settlementDebited === false &&
+        ["FAILED", "REVERSED"].includes(providerData.providerStatus)));
   const delivered = verified && providerData.providerStatus === "SUCCESS";
 
   const refundMutation = useMutation({
@@ -130,6 +132,12 @@ export function ResolvePendingDialog({
 
   const getStatusBadge = (statusStr: string) => {
     const s = statusStr.toUpperCase();
+    if (s === "NOT_FOUND")
+      return (
+        <Badge tone={stopped ? "danger" : "warning"}>
+          {stopped ? "Not sent" : "Trace required"}
+        </Badge>
+      );
     if (s === "SUCCESS" || s === "COMPLETED") {
       return (
         <Badge tone="success" className="gap-1 font-semibold">

@@ -73,7 +73,7 @@ test.describe("operations", () => {
     await page.getByRole("menuitem", { name: "Refund to customer" }).click();
     const dialog = page.getByRole("dialog");
     await expect(dialog.getByText("processing", { exact: true })).toBeVisible();
-    await expect(dialog.getByText("Awaiting verification")).toBeVisible();
+    await expect(dialog.getByText("Trace required")).toBeVisible();
     await expect(dialog.getByText(/provider returned no record/)).toBeVisible();
     const refund = dialog.getByRole("button", { name: "Refund to Customer Wallet" });
     await expect(refund).toBeDisabled();
@@ -106,6 +106,32 @@ test.describe("operations", () => {
       note: "Provider dashboard shows the payout was never sent",
       twoFACode: "123456",
     });
+  });
+
+  test("verified pre-dispatch failure allows refund review only", async ({ page }) => {
+    await mockApi(page, SUPER_ADMIN, {
+      "GET /flurrypay-website-admin-stranded/TEST-STRANDED-0001/check-status": (route) =>
+        json(route, 200, {
+          data: {
+            reference: "TEST-STRANDED-0001",
+            provider: "falconpay",
+            status: "PENDING",
+            reversedAt: null,
+            providerStatus: "NOT_FOUND",
+            lookupState: "NOT_SENT",
+            canRefund: true,
+            settlementDebited: null,
+            wallet: { debit: 20000, credited: 0, refund: "NONE", hasNonFeeCredit: false },
+          },
+        }),
+    });
+    await signIn(page, SUPER_ADMIN, "/operations/stranded");
+    await page.getByRole("button", { name: "Resolve" }).click();
+    await page.getByRole("menuitem", { name: "Refund to customer" }).click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog.getByText("Transfer stopped before submission")).toBeVisible();
+    await expect(dialog.getByRole("button", { name: "Refund to Customer Wallet" })).toBeEnabled();
+    await expect(dialog.getByRole("button", { name: "Mark Delivered" })).toBeDisabled();
   });
 
   test("exporting all filtered customers walks the list endpoint with the filters applied", async ({
