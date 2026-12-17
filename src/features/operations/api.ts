@@ -86,6 +86,7 @@ export const providerStatusSchema = z.object({
   submission: nullableString.optional(),
   checkedAt: nullableString.optional(),
   providerStatusCode: nullableString.optional(),
+  canReviewTrace: z.boolean().catch(false),
   canRefund: z.boolean().catch(false),
   customer: z
     .object({
@@ -171,4 +172,13 @@ export interface ReverseInput {
 /** Returns the money to the customer. The API answers 409 when it declines (e.g. already refunded). */
 export function reverseTransaction(input: ReverseInput) {
   return adminApi.post(`${adminPaths.core}/reverse-transaction`, input, { schema: messageSchema });
+}
+
+export function refundAfterTrace(
+  reference: string,
+  input: { caseId: string; amount: number; note: string; confirmedUnpaid: true; twoFACode: string },
+) {
+  return adminApi.post(`${stranded}/${encodeURIComponent(reference)}/trace-refund`, input, {
+    schema: messageSchema,
+  });
 }

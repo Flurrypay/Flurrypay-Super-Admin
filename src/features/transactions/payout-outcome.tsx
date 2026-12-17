@@ -1,7 +1,13 @@
 import { Amount } from "@/components/format/amount";
 import type { ProviderStatus } from "@/features/operations/api";
 
-export function PayoutOutcome({ data }: { data: ProviderStatus }) {
+export function PayoutOutcome({
+  data,
+  manualReview,
+}: {
+  data: ProviderStatus;
+  manualReview?: boolean;
+}) {
   const { wallet, providerStatus, lookupState, providerMessage } = data;
   const stopped = lookupState === "NOT_SENT" && providerStatus === "NOT_FOUND";
   const failed = ["FAILED", "REVERSED"].includes(providerStatus);
@@ -13,7 +19,9 @@ export function PayoutOutcome({ data }: { data: ProviderStatus }) {
     return (
       <section role="status" className="overflow-hidden rounded-xl border text-sm">
         <div className="space-y-1 bg-amber-500/10 p-4">
-          <h3 className="text-base font-semibold">Refund blocked</h3>
+          <h3 className="text-base font-semibold">
+            {manualReview ? "Manual refund requires FalconPay confirmation" : "Refund blocked"}
+          </h3>
           <p>
             {provider} found no matching transfer. We cannot tell whether the recipient received the
             money.

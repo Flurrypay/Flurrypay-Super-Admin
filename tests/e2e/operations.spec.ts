@@ -116,6 +116,53 @@ test.describe("operations", () => {
     });
   });
 
+  test("manual refund records provider case and full debit", async ({ page }) => {
+    let sent: unknown = null;
+    await mockApi(page, SUPER_ADMIN, {
+      "GET /flurrypay-website-admin-stranded/TEST-STRANDED-0001/check-status": (route) =>
+        json(route, 200, {
+          data: {
+            reference: "TEST-STRANDED-0001",
+            provider: "falconpay",
+            status: "PROCESSING",
+            reversedAt: null,
+            providerStatus: "NOT_FOUND",
+            lookupState: "EMPTY",
+            canRefund: false,
+            canReviewTrace: true,
+            settlementDebited: null,
+            wallet: { debit: 20000, credited: 0, refund: "NONE", hasNonFeeCredit: false },
+          },
+        }),
+      "POST /flurrypay-website-admin-stranded/TEST-STRANDED-0001/trace-refund": (
+        route,
+        _url,
+        body,
+      ) => {
+        sent = body;
+        return json(route, 200, { message: "Manual refund recorded" });
+      },
+    });
+    await signIn(page, SUPER_ADMIN, "/operations/stranded");
+    await page.getByRole("button", { name: "Resolve" }).click();
+    await page.getByRole("menuitem", { name: "Refund to customer" }).click();
+    const dialog = page.getByRole("dialog");
+
+    await dialog.getByLabel("FalconPay support case ID").fill("FP-12345");
+    await dialog.getByText("Review manual refund").click();
+    await dialog.getByLabel("Reason for refund").fill("Provider confirmed nonpayment");
+    await dialog.getByLabel("Authenticator code").fill("123456");
+    await dialog.getByRole("checkbox").click();
+    await dialog.getByText("Refund Amount & Fee").click();
+    await expect(page.getByText("Manual refund recorded")).toBeVisible();
+    expect(sent).toEqual({
+      caseId: "FP-12345",
+      amount: 20000,
+      confirmedUnpaid: true,
+      note: "Provider confirmed nonpayment",
+      twoFACode: "123456",
+    });
+  });
   test("verified pre-dispatch failure allows refund review only", async ({ page }) => {
     await mockApi(page, SUPER_ADMIN, {
       "GET /flurrypay-website-admin-stranded/TEST-STRANDED-0001/check-status": (route) =>
