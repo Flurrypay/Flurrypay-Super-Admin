@@ -48,6 +48,17 @@ export function PayoutOutcome({ data }: { data: ProviderStatus }) {
             <dt className="text-muted-foreground">Recipient paid?</dt>
             <dd className="font-semibold">Unknown</dd>
           </div>
+          <div className="space-y-1 py-3">
+            <dt className="text-muted-foreground">Original payout request</dt>
+            <dd className="font-medium">
+              {data.submission || "No submission result saved for this transfer."}
+            </dd>
+          </div>
+          <div className="space-y-1 py-3">
+            <dt className="text-muted-foreground">Bank session ID</dt>
+            <dd className="font-medium break-all">{data.bankSessionId || "None recorded"}</dd>
+            {!data.providerReference && <dd>No provider transaction ID available.</dd>}
+          </div>
         </dl>
         <div className="space-y-1 border-t bg-muted/30 p-4">
           <h4 className="font-semibold">Next step</h4>
@@ -109,6 +120,8 @@ export function PayoutOutcome({ data }: { data: ProviderStatus }) {
           {providerMessage || (failed ? "The provider supplied no specific failure reason." : "")}
         </p>
       )}
+      {data.submission && <p>Original payout request · {data.submission}</p>}
+      {data.bankSessionId && <p className="break-all">Bank session ID · {data.bankSessionId}</p>}
       {data.rawStatus && lookupState === "MATCHED" && <p>Provider status · {data.rawStatus}</p>}
       {data.providerStatusCode && <p>Provider code · {data.providerStatusCode}</p>}
       <p>

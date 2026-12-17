@@ -82,6 +82,9 @@ export const providerStatusSchema = z.object({
   providerMessage: nullableString.optional(),
   settlementDebited: z.boolean().nullish().catch(null),
   providerReference: nullableString.optional(),
+  bankSessionId: nullableString.optional(),
+  submission: nullableString.optional(),
+  checkedAt: nullableString.optional(),
   providerStatusCode: nullableString.optional(),
   canRefund: z.boolean().catch(false),
   customer: z

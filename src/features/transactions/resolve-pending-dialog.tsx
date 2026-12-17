@@ -134,6 +134,8 @@ export function ResolvePendingDialog({
     const request = [
       "Please trace this bank payout and confirm whether the recipient was credited.",
       "Merchant reference: " + providerData.merchantTxRef,
+      providerData.providerReference && "Provider reference: " + providerData.providerReference,
+      providerData.bankSessionId && "Bank session ID: " + providerData.bankSessionId,
       providerData.amount > 0 && "Payout amount: NGN " + providerData.amount.toFixed(2),
       providerData.destination?.bankName && "Bank: " + providerData.destination.bankName,
       "Please provide the final settlement status, any reversal and the bank session ID if available.",
@@ -197,6 +199,15 @@ export function ResolvePendingDialog({
             ) : providerData ? (
               <div className="space-y-2 text-xs">
                 <PayoutOutcome data={providerData} />
+                {providerData.checkedAt && (
+                  <p className="text-muted-foreground">
+                    Last checked ·{" "}
+                    {new Date(providerData.checkedAt).toLocaleString("en-NG", {
+                      timeZone: "Africa/Lagos",
+                    })}{" "}
+                    WAT
+                  </p>
+                )}
                 {traceRequired && providerData.merchantTxRef && (
                   <Button variant="outline" className="w-full" onClick={copyTrace}>
                     <CopyIcon className="size-4" /> Copy trace request

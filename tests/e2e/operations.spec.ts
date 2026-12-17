@@ -75,6 +75,7 @@ test.describe("operations", () => {
     const dialog = page.getByRole("dialog");
     await expect(dialog.getByText("processing", { exact: true })).toBeVisible();
     await expect(dialog.getByText("Refund blocked")).toBeVisible();
+    await expect(dialog.getByText("No submission result saved for this transfer.")).toBeVisible();
     await expect(dialog.getByText(/FalconPay found no matching transfer/)).toBeVisible();
     await expect(dialog.getByText("Unknown", { exact: true })).toBeVisible();
     await expect(dialog.getByRole("button", { name: "Copy trace request" })).toBeVisible();
