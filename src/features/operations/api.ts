@@ -86,7 +86,8 @@ export const providerStatusSchema = z.object({
   submission: nullableString.optional(),
   checkedAt: nullableString.optional(),
   providerStatusCode: nullableString.optional(),
-  canReviewTrace: z.boolean().catch(false),
+  canReviewTrace: z.boolean().optional().catch(undefined),
+  traceReviewReason: nullableString.optional(),
   canRefund: z.boolean().catch(false),
   customer: z
     .object({

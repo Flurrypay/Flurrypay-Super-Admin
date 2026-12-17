@@ -98,8 +98,10 @@ export function ResolvePendingDialog({
     null,
   );
   const manual = confirmAction === "trace";
+  const canReviewRefund =
+    isSuperAdmin(admin) || (admin.role === "admin" && hasPermission(admin, "transactions.reverse"));
   const eligible =
-    isSuperAdmin(admin) &&
+    canReviewRefund &&
     statusQuery.isSuccess &&
     !statusQuery.isFetching &&
     providerData?.reference === reference &&
@@ -232,6 +234,21 @@ export function ResolvePendingDialog({
               </div>
             ) : providerData ? (
               <div className="space-y-2 text-xs">
+                {traceRequired && !eligible && !statusQuery.isFetching && (
+                  <div className="rounded-lg border p-3 text-sm" role="alert">
+                    <strong>Manual refund unavailable</strong>
+                    <p>
+                      {!canReviewRefund
+                        ? "Requires Super Admin or Admin with transactions.reverse."
+                        : providerData.canReviewTrace === undefined
+                          ? "The API did not return manual refund eligibility. Check the deployed backend version."
+                          : providerData.traceReviewReason ||
+                            (!providerData.canReviewTrace
+                              ? "The backend declined manual review without a reason. Check the deployed backend version."
+                              : "The reference, status or wallet details changed. Recheck this withdrawal.")}
+                    </p>
+                  </div>
+                )}
                 <PayoutOutcome data={providerData} manualReview={eligible} />
                 {eligible && (
                   <form
