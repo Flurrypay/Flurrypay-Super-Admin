@@ -68,6 +68,15 @@ export const providerStatusSchema = z.object({
   reversedAt: nullableString,
   provider: z.string().catch(""),
   merchantTxRef: nullableString.optional(),
+  lookupState: nullableString.optional(),
+  wallet: z
+    .object({
+      debit: z.number(),
+      credited: z.number(),
+      refund: z.enum(["NONE", "PARTIAL", "FULL", "CONFLICT"]),
+      hasNonFeeCredit: z.boolean(),
+    })
+    .nullish(),
   providerStatus: z.string().catch(""),
   rawStatus: nullableString.optional(),
   providerMessage: nullableString.optional(),

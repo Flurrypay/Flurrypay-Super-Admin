@@ -42,8 +42,21 @@ test.describe("operations", () => {
   test("refunding a stranded transfer requires a note and an authenticator code", async ({
     page,
   }) => {
+    let returned = false;
     let sent: unknown = null;
     await mockApi(page, SUPER_ADMIN, {
+      "GET /flurrypay-website-admin-stranded/TEST-STRANDED-0001/check-status": (route) =>
+        json(route, 200, {
+          data: {
+            reference: "TEST-STRANDED-0001",
+            provider: "falconpay",
+            status: "PROCESSING",
+            reversedAt: null,
+            providerStatus: returned ? "FAILED" : "NOT_FOUND",
+            settlementDebited: returned ? false : null,
+            canRefund: returned,
+          },
+        }),
       "POST /flurrypay-website-admin-stranded/TEST-STRANDED-0001/refund": (route, _url, body) => {
         sent = body;
         return json(route, 200, { success: true, message: "₦20,000 returned to the customer." });
@@ -55,13 +68,30 @@ test.describe("operations", () => {
     await page.getByRole("button", { name: "Resolve" }).click();
     await page.getByRole("menuitem", { name: "Refund to customer" }).click();
     const dialog = page.getByRole("dialog");
-    await dialog.getByRole("button", { name: "Refund principal" }).click();
+    await expect(dialog.getByText("processing", { exact: true })).toBeVisible();
+    await expect(dialog.getByText("Awaiting verification")).toBeVisible();
+    await expect(dialog.getByText(/provider returned no record/)).toBeVisible();
+    const refund = dialog.getByRole("button", { name: "Refund to Customer Wallet" });
+    await expect(refund).toBeDisabled();
+    await expect(dialog.getByRole("button", { name: "Mark Delivered" })).toBeDisabled();
+    expect(sent).toBeNull();
+
+    returned = true;
+    await dialog.getByRole("button", { name: "Recheck" }).click();
+    await refund.click();
+    const confirm = dialog.getByRole("button", { name: "Refund Amount & Fee" });
+    const reason = dialog.getByLabel("Reason for refund");
+    await reason.fill("Too short");
+    await confirm.click();
     await expect(dialog.getByText("Give a reason of at least 10 characters")).toBeVisible();
     expect(sent).toBeNull();
 
-    await dialog.getByLabel("Note").fill("Provider dashboard shows the payout was never sent");
+    await reason.fill("Provider dashboard shows the payout was never sent");
+    await confirm.click();
+    await expect(dialog.getByText("Enter the 6-digit code")).toBeVisible();
+    expect(sent).toBeNull();
     await dialog.getByLabel("Authenticator code").fill("123456");
-    await dialog.getByRole("button", { name: "Refund principal" }).click();
+    await confirm.click();
 
     await expect(page.getByText("₦20,000 returned to the customer.")).toBeVisible();
     expect(sent).toEqual({

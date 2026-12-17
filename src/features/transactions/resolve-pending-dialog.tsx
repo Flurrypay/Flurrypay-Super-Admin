@@ -35,6 +35,7 @@ import {
 
 interface ResolvePendingDialogProps {
   reference: string;
+  localStatus: string;
   amount?: number | string | null;
   currency?: string | null;
   customerName?: string | null;
@@ -45,6 +46,7 @@ interface ResolvePendingDialogProps {
 
 export function ResolvePendingDialog({
   reference,
+  localStatus,
   amount,
   currency = "NGN",
   customerName,
@@ -71,13 +73,18 @@ export function ResolvePendingDialog({
   });
 
   const providerData = statusQuery.data;
+  const currentStatus =
+    (providerData?.reference === reference && providerData.status) || localStatus || "Unknown";
+  const lookup = providerData?.lookupState;
   const verified =
     statusQuery.isSuccess &&
     !statusQuery.isFetching &&
     providerData?.reference === reference &&
+    (!lookup || lookup === "MATCHED") &&
     !providerData.reversedAt;
   const canRefund =
     verified &&
+    ["PENDING", "PROCESSING"].includes(currentStatus) &&
     providerData.canRefund &&
     providerData.settlementDebited === false &&
     ["FAILED", "REVERSED"].includes(providerData.providerStatus);
@@ -125,7 +132,7 @@ export function ResolvePendingDialog({
       return (
         <Badge tone="success" className="gap-1 font-semibold">
           <CheckCircle2Icon className="size-3.5" />
-          DELIVERED ON SWITCH
+          Delivered
         </Badge>
       );
     }
@@ -140,7 +147,13 @@ export function ResolvePendingDialog({
     return (
       <Badge tone="warning" className="gap-1 font-semibold">
         <AlertCircleIcon className="size-3.5" />
-        {s === "NOT_FOUND" ? "No match found" : s || "Unconfirmed"}
+        {lookup === "UNAVAILABLE"
+          ? "Check unavailable"
+          : lookup === "CONFLICT"
+            ? "Match uncertain"
+            : lookup === "MATCHED" && s === "PENDING"
+              ? "Processing"
+              : "Awaiting verification"}
       </Badge>
     );
   };
@@ -167,6 +180,12 @@ export function ResolvePendingDialog({
                 <span className="min-w-0 text-right font-semibold break-all text-foreground select-all">
                   {reference}
                 </span>
+              </div>
+              <div className="flex items-center justify-between font-sans">
+                <span>FlurryPay status</span>
+                <strong className="capitalize">
+                  {currentStatus.toLowerCase().replaceAll("_", " ")}
+                </strong>
               </div>
               {amount != null && (
                 <div className="flex items-center justify-between text-muted-foreground">
@@ -214,7 +233,7 @@ export function ResolvePendingDialog({
                 <div className="flex items-start gap-2 rounded-lg bg-destructive/10 p-3 text-xs text-destructive">
                   <AlertCircleIcon className="mt-0.5 size-4 shrink-0" />
                   <div>
-                    <span className="font-semibold">Failed to query provider:</span>
+                    <span className="font-semibold">Provider outcome unavailable</span>
                     <p className="mt-0.5 opacity-90">{statusQuery.error.message}</p>
                   </div>
                 </div>
@@ -230,7 +249,9 @@ export function ResolvePendingDialog({
                       </span>
                     </div>
                     <div className="rounded-lg border bg-background/80 p-2.5">
-                      <span className="block text-[11px] text-muted-foreground">Payout status</span>
+                      <span className="block text-[11px] text-muted-foreground">
+                        Provider outcome
+                      </span>
                       <div className="mt-1">{getStatusBadge(providerData.providerStatus)}</div>
                     </div>
                   </div>
@@ -287,11 +308,16 @@ export function ResolvePendingDialog({
                   )}
                   {!canRefund && !delivered && !statusQuery.isFetching && (
                     <p role="status" className="rounded-lg border p-2.5 font-medium">
-                      Keep this transfer pending. Recheck the status or ask the provider to trace
-                      the merchant reference before refunding or resending.
+                      {providerData.reversedAt
+                        ? "Wallet reversal recorded. Review the ledger before taking any further action."
+                        : providerData.providerStatus === "NOT_FOUND"
+                          ? "The provider returned no record for this reference. Do not refund or resend. Request a trace using the merchant reference."
+                          : providerData.providerStatus === "FAILED"
+                            ? "The payout failed. Check settlement and the wallet ledger before approving a refund."
+                            : "Delivery is unconfirmed. Recheck before refunding or resending."}
                     </p>
                   )}
-                  {providerData.providerMessage && (
+                  {providerData.providerStatus !== "NOT_FOUND" && providerData.providerMessage && (
                     <div className="rounded-lg border bg-background/80 p-2.5 text-[11px] leading-relaxed text-muted-foreground">
                       <span className="mb-0.5 block font-semibold text-foreground">
                         Lookup details
@@ -302,7 +328,7 @@ export function ResolvePendingDialog({
                 </div>
               ) : (
                 <div className="py-4 text-center text-xs text-muted-foreground">
-                  No status received from provider switch.
+                  Provider outcome unavailable. Recheck before taking action.
                 </div>
               )}
             </div>
@@ -369,7 +395,7 @@ export function ResolvePendingDialog({
         tone="danger"
         reason={{
           required: true,
-          minLength: 5,
+          minLength: 10,
           label: "Reason for refund",
           hint: "e.g. Provider confirmed failed delivery and returned funds",
         }}
@@ -394,7 +420,7 @@ export function ResolvePendingDialog({
         confirmLabel="Confirm Delivered"
         reason={{
           required: true,
-          minLength: 5,
+          minLength: 10,
           label: "Confirmation reference",
           hint: "e.g. Verified session ID on Nomba portal, bank credit slip confirmed",
         }}

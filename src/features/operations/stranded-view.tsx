@@ -393,6 +393,7 @@ export function StrandedView() {
 
       {resolveRow && (
         <ResolvePendingDialog
+          localStatus={resolveRow.status}
           reference={resolveRow.reference}
           amount={resolveRow.owedNaira}
           customerName={resolveRow.fullName || resolveRow.email}

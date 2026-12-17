@@ -207,6 +207,7 @@ export function TransactionPage({ reference }: { reference: string }) {
       <TransactionDetails tx={tx} canViewUsers={canViewUsers} />
       <ResolveDepositDialog tx={tx} open={resolveOpen} onOpenChange={setResolveOpen} />
       <ResolvePendingDialog
+        localStatus={tx.status}
         reference={tx.reference ?? tx.id}
         amount={tx.amount}
         currency={tx.currency}

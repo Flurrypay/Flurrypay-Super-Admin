@@ -593,6 +593,7 @@ export function TransactionsView({ userId, tableId = "transactions" }: Transacti
       {/* Resolve pending/processing transaction dialog */}
       {resolveTx && (
         <ResolvePendingDialog
+          localStatus={resolveTx.status}
           reference={resolveTx.reference || resolveTx.id}
           amount={resolveTx.amount}
           currency={resolveTx.currency}
