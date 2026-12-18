@@ -1,6 +1,61 @@
 import { Amount } from "@/components/format/amount";
 import type { ProviderStatus } from "@/features/operations/api";
 
+function formatProviderPayload(payload: unknown): string | null {
+  if (payload == null) return null;
+  if (typeof payload === "string") return payload.trim() || null;
+  if (typeof payload === "number" || typeof payload === "boolean") return String(payload);
+  try {
+    return JSON.stringify(payload, null, 2);
+  } catch {
+    return null;
+  }
+}
+
+function RecordedFailureDetails({ data }: { data: ProviderStatus }) {
+  const payloadText = formatProviderPayload(data.recordedProviderResponse);
+  const message = data.recordedFailureMessage?.trim();
+  const hasCodes =
+    data.recordedHttpStatus != null ||
+    Boolean(data.providerStatusCode) ||
+    Boolean(data.recordedFailureCode);
+
+  if (!message && !payloadText && !hasCodes && !data.submission) {
+    return (
+      <p className="text-muted-foreground">No failure response was saved for this transfer.</p>
+    );
+  }
+
+  return (
+    <div className="space-y-2">
+      {message && (
+        <p className="rounded-md border border-destructive/25 bg-destructive/5 px-2.5 py-2 font-medium text-destructive">
+          {message}
+        </p>
+      )}
+      {hasCodes && (
+        <p className="text-xs text-muted-foreground">
+          {[
+            data.recordedHttpStatus != null ? `HTTP ${data.recordedHttpStatus}` : null,
+            data.providerStatusCode ? `Provider code: ${data.providerStatusCode}` : null,
+            data.recordedFailureCode ? `Failure code: ${data.recordedFailureCode}` : null,
+          ]
+            .filter(Boolean)
+            .join(" · ")}
+        </p>
+      )}
+      {data.submission && (
+        <p className="text-xs text-muted-foreground">Request · {data.submission}</p>
+      )}
+      {payloadText && (
+        <pre className="max-h-40 overflow-auto rounded-md border bg-muted/40 p-2 font-mono text-[11px] break-all whitespace-pre-wrap">
+          {payloadText}
+        </pre>
+      )}
+    </div>
+  );
+}
+
 export function PayoutOutcome({
   data,
   manualReview,
@@ -20,14 +75,22 @@ export function PayoutOutcome({
       <section role="status" className="overflow-hidden rounded-xl border text-sm">
         <div className="space-y-1 bg-amber-500/10 p-4">
           <h3 className="text-base font-semibold">
-            {manualReview ? "Manual refund requires FalconPay confirmation" : "Refund blocked"}
+            {manualReview
+              ? `${provider} has no record of this transfer`
+              : "Refund requires verification"}
           </h3>
           <p>
-            {provider} found no matching transfer. We cannot tell whether the recipient received the
-            money.
+            {provider} returned no matching transfer for this reference. Review the response below
+            and confirm it did not succeed before refunding.
           </p>
         </div>
         <dl className="divide-y px-4">
+          <div className="space-y-1.5 py-3">
+            <dt className="text-muted-foreground">Actual {provider} response</dt>
+            <dd>
+              <RecordedFailureDetails data={data} />
+            </dd>
+          </div>
           <div className="flex flex-wrap justify-between gap-2 py-3">
             <dt className="text-muted-foreground">Debited from wallet</dt>
             <dd className="font-semibold">
@@ -53,14 +116,8 @@ export function PayoutOutcome({
             </dd>
           </div>
           <div className="flex flex-wrap justify-between gap-2 py-3">
-            <dt className="text-muted-foreground">Recipient paid?</dt>
-            <dd className="font-semibold">Unknown</dd>
-          </div>
-          <div className="space-y-1 py-3">
-            <dt className="text-muted-foreground">Original payout request</dt>
-            <dd className="font-medium">
-              {data.submission || "No submission result saved for this transfer."}
-            </dd>
+            <dt className="text-muted-foreground">Provider transfer status</dt>
+            <dd className="font-semibold">Not found on {provider}</dd>
           </div>
           <div className="space-y-1 py-3">
             <dt className="text-muted-foreground">Bank session ID</dt>
@@ -71,11 +128,11 @@ export function PayoutOutcome({
         <div className="space-y-1 border-t bg-muted/30 p-4">
           <h4 className="font-semibold">Next step</h4>
           <p>
-            Ask {provider} to trace the merchant reference and confirm whether the bank credited the
-            recipient.{" "}
             {wallet?.refund === "FULL"
               ? "The wallet already received the full debit."
-              : "Refunding now could pay the customer twice."}
+              : manualReview
+                ? `Confirm from the ${provider} response and status check that this transfer did not succeed, then refund the debited amount to the customer's wallet.`
+                : `Recheck ${provider} status and verify the debit before taking action.`}
           </p>
         </div>
       </section>
@@ -128,6 +185,15 @@ export function PayoutOutcome({
           {providerMessage || (failed ? "The provider supplied no specific failure reason." : "")}
         </p>
       )}
+      {!paid &&
+        (data.recordedFailureMessage ||
+          data.recordedProviderResponse != null ||
+          data.recordedHttpStatus != null) && (
+          <div className="space-y-1 border-t pt-2">
+            <span className="font-medium text-muted-foreground">Recorded failure response</span>
+            <RecordedFailureDetails data={data} />
+          </div>
+        )}
       {data.submission && <p>Original payout request · {data.submission}</p>}
       {data.bankSessionId && <p className="break-all">Bank session ID · {data.bankSessionId}</p>}
       {data.rawStatus && lookupState === "MATCHED" && <p>Provider status · {data.rawStatus}</p>}

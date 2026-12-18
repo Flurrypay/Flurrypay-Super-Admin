@@ -4,7 +4,6 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   AlertCircleIcon,
   CheckCircle2Icon,
-  CopyIcon,
   LoaderCircleIcon,
   RefreshCwIcon,
   RotateCcwIcon,
@@ -23,9 +22,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
 import { useAdmin } from "@/features/auth/admin-context";
-import { hasPermission, isSuperAdmin } from "@/features/auth/permissions";
+import { hasPermission } from "@/features/auth/permissions";
 import {
   checkProviderStatus,
   markStrandedDelivered,
@@ -94,37 +92,30 @@ export function ResolvePendingDialog({
         ["FAILED", "REVERSED"].includes(providerData.providerStatus)));
   const delivered = verified && providerData.providerStatus === "SUCCESS";
 
-  const [trace, setTrace] = useState<{ caseId: string; reference: string; amount: number } | null>(
-    null,
-  );
   const manual = confirmAction === "trace";
-  const canReviewRefund =
-    isSuperAdmin(admin) || (admin.role === "admin" && hasPermission(admin, "transactions.reverse"));
+  const canReviewRefund = canResolve;
   const eligible =
     canReviewRefund &&
     statusQuery.isSuccess &&
     !statusQuery.isFetching &&
     providerData?.reference === reference &&
-    providerData.canReviewTrace &&
-    lookup === "EMPTY" &&
-    providerData.providerStatus === "NOT_FOUND" &&
-    currentStatus === "PROCESSING" &&
+    Boolean(providerData.canReviewTrace) &&
+    ((lookup === "EMPTY" && providerData.providerStatus === "NOT_FOUND") ||
+      (lookup === "MATCHED" &&
+        ["FAILED", "REVERSED"].includes(providerData.providerStatus) &&
+        !canRefund)) &&
+    ["PENDING", "PROCESSING"].includes(currentStatus) &&
     !providerData.reversedAt &&
     providerData.wallet?.refund === "NONE" &&
     providerData.wallet.debit > 0;
+  const canRefundAny = canRefund || eligible;
   const refundMutation = useMutation({
     mutationFn: async ({ note, twoFACode }: { note: string; twoFACode: string }) => {
       if (manual) {
-        if (
-          !eligible ||
-          !trace ||
-          trace.reference !== reference ||
-          trace.amount !== providerData.wallet?.debit
-        )
+        if (!eligible || !providerData.wallet || providerData.reference !== reference)
           throw new Error("Transfer changed. Recheck before refunding.");
         return refundAfterTrace(reference, {
-          caseId: trace.caseId,
-          amount: trace.amount,
+          amount: providerData.wallet.debit,
           confirmedUnpaid: true,
           note,
           twoFACode,
@@ -165,26 +156,6 @@ export function ResolvePendingDialog({
   });
 
   const traceRequired = providerData?.providerStatus === "NOT_FOUND" && !stopped;
-  const copyTrace = async () => {
-    if (!providerData?.merchantTxRef) return;
-    const request = [
-      "Please trace this bank payout and confirm whether the recipient was credited.",
-      "Merchant reference: " + providerData.merchantTxRef,
-      providerData.providerReference && "Provider reference: " + providerData.providerReference,
-      providerData.bankSessionId && "Bank session ID: " + providerData.bankSessionId,
-      providerData.amount > 0 && "Payout amount: NGN " + providerData.amount.toFixed(2),
-      providerData.destination?.bankName && "Bank: " + providerData.destination.bankName,
-      "Please provide the final settlement status, any reversal and the bank session ID if available.",
-    ]
-      .filter(Boolean)
-      .join("\n");
-    try {
-      await navigator.clipboard.writeText(request);
-      toast.success("Trace request copied. Send it to provider support.");
-    } catch {
-      toast.error("Copy the merchant reference below and send it to provider support.");
-    }
-  };
 
   return (
     <>
@@ -239,7 +210,7 @@ export function ResolvePendingDialog({
                     <strong>Manual refund unavailable</strong>
                     <p>
                       {!canReviewRefund
-                        ? "Requires Super Admin or Admin with transactions.reverse."
+                        ? "Requires Super Admin, Executive, or Staff with Reverse transactions permission."
                         : providerData.canReviewTrace === undefined
                           ? "The API did not return manual refund eligibility. Check the deployed backend version."
                           : providerData.traceReviewReason ||
@@ -250,46 +221,6 @@ export function ResolvePendingDialog({
                   </div>
                 )}
                 <PayoutOutcome data={providerData} manualReview={eligible} />
-                {eligible && (
-                  <form
-                    className="space-y-3 rounded-xl border p-4"
-                    onSubmit={(event) => {
-                      event.preventDefault();
-                      const caseId = new FormData(event.currentTarget).get("caseId");
-                      if (
-                        typeof caseId !== "string" ||
-                        !caseId.trim() ||
-                        !providerData.wallet ||
-                        caseId === reference ||
-                        caseId === "TXN_" + reference
-                      ) {
-                        toast.error("Enter the FalconPay support case ID.");
-                        return;
-                      }
-                      setTrace({ reference, caseId, amount: providerData.wallet.debit });
-                      setConfirmAction("trace");
-                    }}
-                  >
-                    <label className="block text-sm">
-                      FalconPay support case ID
-                      <Input
-                        name="caseId"
-                        required
-                        minLength={4}
-                        maxLength={100}
-                        pattern="[A-Za-z0-9#][A-Za-z0-9#._\/\-]{3,99}"
-                        autoComplete="off"
-                      />
-                    </label>
-                    <p className="text-sm">
-                      Continue only after FalconPay confirms in writing that the recipient was never
-                      paid and the transfer cannot settle later.
-                    </p>
-                    <Button type="submit" variant="destructive">
-                      Review manual refund
-                    </Button>
-                  </form>
-                )}
                 {providerData.checkedAt && (
                   <p className="text-muted-foreground">
                     Last checked ·{" "}
@@ -298,11 +229,6 @@ export function ResolvePendingDialog({
                     })}{" "}
                     WAT
                   </p>
-                )}
-                {traceRequired && providerData.merchantTxRef && (
-                  <Button variant="outline" className="w-full" onClick={copyTrace}>
-                    <CopyIcon className="size-4" /> Copy trace request
-                  </Button>
                 )}
                 <div className="flex flex-wrap justify-between gap-1 pt-1">
                   <span className="text-muted-foreground">Payout provider</span>
@@ -350,19 +276,17 @@ export function ResolvePendingDialog({
           <DialogFooter className="flex flex-col gap-2 border-t pt-3 sm:flex-row sm:flex-wrap">
             {canResolve && (
               <>
-                {!eligible && (
-                  <Button
-                    variant="destructive"
-                    disabled={!canRefund}
-                    className="h-auto min-h-9 gap-1.5 whitespace-normal sm:flex-auto"
-                    onClick={() => {
-                      setConfirmAction("refund");
-                    }}
-                  >
-                    <RotateCcwIcon className="size-4" />
-                    Refund to Customer Wallet
-                  </Button>
-                )}
+                <Button
+                  variant="destructive"
+                  disabled={!canRefundAny}
+                  className="h-auto min-h-9 gap-1.5 whitespace-normal sm:flex-auto"
+                  onClick={() => {
+                    setConfirmAction(eligible && !canRefund ? "trace" : "refund");
+                  }}
+                >
+                  <RotateCcwIcon className="size-4" />
+                  Refund to Customer Wallet
+                </Button>
 
                 <Button
                   variant="outline"
@@ -398,18 +322,19 @@ export function ResolvePendingDialog({
         onOpenChange={(next) => {
           if (!next) setConfirmAction(null);
         }}
-        title={manual ? "Confirm manual refund" : "Refund Transfer to Customer Wallet"}
+        title={
+          manual ? "Confirm & refund to customer wallet" : "Refund Transfer to Customer Wallet"
+        }
         acknowledgement={
           manual
-            ? "I verified with FalconPay that the recipient was never paid, settlement is closed and no separate refund was issued."
+            ? "I confirmed from the FalconPay response and status check that this transfer was not successful, the recipient was not paid, and no separate refund was issued."
             : undefined
         }
         target={
           <span className="font-mono font-semibold">
-            {manual && trace ? <>Case {trace.caseId} · </> : null}
             {reference} (
-            {manual && trace ? (
-              <Amount value={trace.amount} currency="NGN" />
+            {manual && providerData?.wallet ? (
+              <Amount value={providerData.wallet.debit} currency="NGN" />
             ) : amount ? (
               <Amount value={amount} currency={currency ?? "NGN"} />
             ) : (

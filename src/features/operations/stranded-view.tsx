@@ -328,7 +328,7 @@ export function StrandedView() {
         </label>
         {!canResolve && (
           <p className="text-xs text-muted-foreground">
-            Resolving needs the company-withdrawal permission, which only super admins hold.
+            Resolving requires Super Admin, Executive, or Reverse transactions permission.
           </p>
         )}
         <div className="ml-auto">

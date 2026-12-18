@@ -74,11 +74,12 @@ test.describe("operations", () => {
     await page.getByRole("menuitem", { name: "Refund to customer" }).click();
     const dialog = page.getByRole("dialog");
     await expect(dialog.getByText("processing", { exact: true })).toBeVisible();
-    await expect(dialog.getByText("Refund blocked")).toBeVisible();
-    await expect(dialog.getByText("No submission result saved for this transfer.")).toBeVisible();
-    await expect(dialog.getByText(/FalconPay found no matching transfer/)).toBeVisible();
-    await expect(dialog.getByText("Unknown", { exact: true })).toBeVisible();
-    await expect(dialog.getByRole("button", { name: "Copy trace request" })).toBeVisible();
+    await expect(dialog.getByText("Refund requires verification")).toBeVisible();
+    await expect(
+      dialog.getByText("No failure response was saved for this transfer."),
+    ).toBeVisible();
+    await expect(dialog.getByText(/FalconPay returned no matching transfer/)).toBeVisible();
+    await expect(dialog.getByText("Not found on FalconPay")).toBeVisible();
     for (const width of [390, 1280]) {
       await page.setViewportSize({ width, height: 800 });
       await expect.poll(() => dialog.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
@@ -121,10 +122,15 @@ test.describe("operations", () => {
     {
       id: "adm-refunds",
       role: "admin" as const,
-      permissions: ["transactions.view", "transactions.reverse"],
+      permissions: ["transactions.view", "transactions.reverse", "support.reply"],
+    },
+    {
+      id: "exec-refunds",
+      role: "executive" as const,
+      permissions: [],
     },
   ]) {
-    test(`manual refund records provider case and full debit for ${reviewer.role}`, async ({
+    test(`manual refund shows FalconPay response and refunds without support case ID for ${reviewer.role}`, async ({
       page,
     }) => {
       let sent: unknown = null;
@@ -138,6 +144,8 @@ test.describe("operations", () => {
               reversedAt: null,
               providerStatus: "NOT_FOUND",
               lookupState: "EMPTY",
+              recordedFailureMessage: "Insufficient wallet balance on provider",
+              recordedHttpStatus: 422,
               canRefund: false,
               canReviewTrace: true,
               settlementDebited: null,
@@ -158,15 +166,15 @@ test.describe("operations", () => {
       await page.getByRole("menuitem", { name: "Refund to customer" }).click();
       const dialog = page.getByRole("dialog");
 
-      await dialog.getByLabel("FalconPay support case ID").fill("FP-12345");
-      await dialog.getByText("Review manual refund").click();
+      await expect(dialog.getByText("Insufficient wallet balance on provider")).toBeVisible();
+      await expect(dialog.getByLabel("FalconPay support case ID")).toHaveCount(0);
+      await dialog.getByRole("button", { name: "Refund to Customer Wallet" }).click();
       await dialog.getByLabel("Reason for refund").fill("Provider confirmed nonpayment");
       await dialog.getByLabel("Authenticator code").fill("123456");
       await dialog.getByRole("checkbox").click();
       await dialog.getByText("Refund Amount & Fee").click();
       await expect(page.getByText("Manual refund recorded")).toBeVisible();
       expect(sent).toEqual({
-        caseId: "FP-12345",
         amount: 20000,
         confirmedUnpaid: true,
         note: "Provider confirmed nonpayment",

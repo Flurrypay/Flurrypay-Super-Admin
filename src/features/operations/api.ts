@@ -84,6 +84,10 @@ export const providerStatusSchema = z.object({
   providerReference: nullableString.optional(),
   bankSessionId: nullableString.optional(),
   submission: nullableString.optional(),
+  recordedFailureMessage: nullableString.optional(),
+  recordedFailureCode: nullableString.optional(),
+  recordedHttpStatus: z.number().nullish().optional(),
+  recordedProviderResponse: z.unknown().optional(),
   checkedAt: nullableString.optional(),
   providerStatusCode: nullableString.optional(),
   canReviewTrace: z.boolean().optional().catch(undefined),
@@ -177,7 +181,13 @@ export function reverseTransaction(input: ReverseInput) {
 
 export function refundAfterTrace(
   reference: string,
-  input: { caseId: string; amount: number; note: string; confirmedUnpaid: true; twoFACode: string },
+  input: {
+    caseId?: string;
+    amount: number;
+    note: string;
+    confirmedUnpaid: true;
+    twoFACode: string;
+  },
 ) {
   return adminApi.post(`${stranded}/${encodeURIComponent(reference)}/trace-refund`, input, {
     schema: messageSchema,

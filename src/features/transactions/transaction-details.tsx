@@ -60,6 +60,16 @@ export function TransactionDetails({
     typeof falconPayError === "string" && falconPayError.trim() !== "Transfer declined by provider"
       ? falconPayError.trim()
       : "";
+  const falconPayHttpStatus = tx.metadata?.falconPayHttpStatus;
+  const falconPayFailureResponse = tx.metadata?.falconPayFailureResponse;
+  const payoutSubmission =
+    typeof tx.metadata?.payoutSubmission === "string" ? tx.metadata.payoutSubmission : null;
+  const formattedFailurePayload =
+    falconPayFailureResponse == null
+      ? null
+      : typeof falconPayFailureResponse === "string"
+        ? falconPayFailureResponse.trim() || null
+        : JSON.stringify(falconPayFailureResponse, null, 2);
 
   const flagOpen = isFlagged(tx);
   const severityLabel = flagSeverityLabel(tx.flagSeverity);
@@ -353,6 +363,45 @@ export function TransactionDetails({
           />
         </DetailSection>
       )}
+
+      {isFalcon &&
+        (providerReason ||
+          payoutSubmission ||
+          formattedFailurePayload ||
+          falconPayHttpStatus != null ||
+          typeof statusCode === "number" ||
+          typeof statusCode === "string") && (
+          <DetailSection title="FalconPay response">
+            <DetailList
+              items={[
+                { label: "Provider message", value: providerReason || null, hideWhenEmpty: true },
+                {
+                  label: "HTTP status",
+                  value:
+                    typeof falconPayHttpStatus === "number" ||
+                    typeof falconPayHttpStatus === "string"
+                      ? String(falconPayHttpStatus)
+                      : null,
+                  hideWhenEmpty: true,
+                },
+                {
+                  label: "Provider status code",
+                  value:
+                    typeof statusCode === "number" || typeof statusCode === "string"
+                      ? String(statusCode)
+                      : null,
+                  hideWhenEmpty: true,
+                },
+                { label: "Initial request", value: payoutSubmission, hideWhenEmpty: true },
+              ]}
+            />
+            {formattedFailurePayload && (
+              <pre className="mt-2 max-h-48 overflow-auto rounded-md border bg-muted/40 p-3 font-mono text-xs break-all whitespace-pre-wrap">
+                {formattedFailurePayload}
+              </pre>
+            )}
+          </DetailSection>
+        )}
 
       {isFalcon && tx.status === "FAILED" && tx.reference && (
         <DetailSection title="FalconPay status">
