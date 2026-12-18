@@ -127,7 +127,7 @@ test.describe("operations", () => {
     {
       id: "exec-refunds",
       role: "executive" as const,
-      permissions: [],
+      permissions: ["transactions.view"],
     },
   ]) {
     test(`manual refund shows FalconPay response and refunds without support case ID for ${reviewer.role}`, async ({
