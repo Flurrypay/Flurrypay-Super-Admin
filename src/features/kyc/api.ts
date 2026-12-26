@@ -53,22 +53,16 @@ const reviewSchema = z
   .nullish();
 
 export const DEFAULT_UTILITY_DAILY_LIMITS = {
-  airtime: 10_000,
-  data: 50_000,
   electricity: 50_000,
   cable: 30_000,
 } as const;
 
 const utilityLimitBucketsSchema = z.object({
-  airtime: z.number().catch(DEFAULT_UTILITY_DAILY_LIMITS.airtime),
-  data: z.number().catch(DEFAULT_UTILITY_DAILY_LIMITS.data),
   electricity: z.number().catch(DEFAULT_UTILITY_DAILY_LIMITS.electricity),
   cable: z.number().catch(DEFAULT_UTILITY_DAILY_LIMITS.cable),
 });
 
 const utilityLimitOverridesSchema = z.object({
-  airtime: z.number().nullable().catch(null),
-  data: z.number().nullable().catch(null),
   electricity: z.number().nullable().catch(null),
   cable: z.number().nullable().catch(null),
 });
@@ -241,8 +235,6 @@ export function overrideUserLimit(payload: {
   userId: string;
   dailyLimit?: number | null;
   utilityLimits?: {
-    airtime?: number | null;
-    data?: number | null;
     electricity?: number | null;
     cable?: number | null;
   };

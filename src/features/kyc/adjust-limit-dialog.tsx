@@ -32,7 +32,7 @@ interface AdjustLimitDialogProps {
   utilityLimits?: UtilityLimits | null;
 }
 
-type UtilityKey = "airtime" | "data" | "electricity" | "cable";
+type UtilityKey = "electricity" | "cable";
 
 const UTILITY_FIELDS: Array<{
   key: UtilityKey;
@@ -40,18 +40,6 @@ const UTILITY_FIELDS: Array<{
   defaultLimit: number;
   presets: number[];
 }> = [
-  {
-    key: "airtime",
-    label: "Airtime daily limit",
-    defaultLimit: DEFAULT_UTILITY_DAILY_LIMITS.airtime,
-    presets: [25_000, 50_000, 100_000, 200_000],
-  },
-  {
-    key: "data",
-    label: "Data daily limit",
-    defaultLimit: DEFAULT_UTILITY_DAILY_LIMITS.data,
-    presets: [100_000, 200_000, 500_000],
-  },
   {
     key: "electricity",
     label: "Electricity daily limit",
@@ -118,8 +106,6 @@ export function AdjustLimitDialog({
   const [resetWithdrawal, setResetWithdrawal] = useState(false);
   const [utilityDrafts, setUtilityDrafts] = useState<Partial<Record<UtilityKey, string>>>({});
   const [utilityResets, setUtilityResets] = useState<Record<UtilityKey, boolean>>({
-    airtime: false,
-    data: false,
     electricity: false,
     cable: false,
   });
@@ -130,7 +116,7 @@ export function AdjustLimitDialog({
     setLimitDraft(null);
     setResetWithdrawal(false);
     setUtilityDrafts({});
-    setUtilityResets({ airtime: false, data: false, electricity: false, cable: false });
+    setUtilityResets({ electricity: false, cable: false });
     setNote("");
     setTwoFACode("");
   };
@@ -151,8 +137,6 @@ export function AdjustLimitDialog({
 
   const buildUtilityPayload = ():
     | {
-        airtime?: number | null;
-        data?: number | null;
         electricity?: number | null;
         cable?: number | null;
       }
@@ -233,7 +217,7 @@ export function AdjustLimitDialog({
       title="Override user limits"
       description={
         <span>
-          Override daily withdrawal and utilities limits (airtime, data, electricity, cable TV) for{" "}
+          Override daily withdrawal and electricity/cable utility limits for{" "}
           <strong className="font-semibold text-foreground">{customerName}</strong>. Changes apply
           immediately and are recorded in the audit log.
         </span>
@@ -345,8 +329,8 @@ export function AdjustLimitDialog({
               <div>
                 <p className="text-sm font-medium text-foreground">Daily utilities limits (NGN)</p>
                 <p className="text-xs text-muted-foreground">
-                  Override per-category daily caps for airtime, data, electricity, or cable TV.
-                  Leave blank to use the platform default.
+                  Override per-category daily caps for electricity or cable TV. Leave blank to use
+                  the platform default.
                 </p>
               </div>
 

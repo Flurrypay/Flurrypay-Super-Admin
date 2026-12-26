@@ -226,26 +226,6 @@ export function KycSummary({ profile, customerName }: KycSummaryProps) {
               value: <Amount value={profile.dailyWithdrawalLimit} currency="NGN" />,
             },
             {
-              label: "Airtime daily limit",
-              value: (
-                <Amount value={profile.utilityLimits?.effective.airtime ?? 10_000} currency="NGN" />
-              ),
-              hint:
-                profile.utilityLimits?.overrides.airtime != null
-                  ? "Custom override"
-                  : "Platform default",
-            },
-            {
-              label: "Data daily limit",
-              value: (
-                <Amount value={profile.utilityLimits?.effective.data ?? 50_000} currency="NGN" />
-              ),
-              hint:
-                profile.utilityLimits?.overrides.data != null
-                  ? "Custom override"
-                  : "Platform default",
-            },
-            {
               label: "Electricity daily limit",
               value: (
                 <Amount
