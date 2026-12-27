@@ -23,12 +23,22 @@ test("sign-in form validates before calling the API", async ({ page }) => {
   await expect(page.getByText("Enter your password")).toBeVisible();
 });
 
+test("admin password recovery is reachable from sign-in", async ({ page }) => {
+  await page.goto("/login");
+  await page.getByRole("button", { name: "Forgot password?" }).click();
+  await expect(page.getByRole("heading", { name: "Recover your password" })).toBeVisible();
+  await expect(page.getByLabel("Work email")).toBeVisible();
+});
+
 test("responses carry security headers and a request ID", async ({ request }) => {
   const response = await request.get("/login");
   const headers = response.headers();
+  const csp = headers["content-security-policy"];
 
-  expect(headers["content-security-policy"]).toContain("script-src 'self' 'nonce-");
-  expect(headers["content-security-policy"]).toContain("frame-ancestors 'none'");
+  expect(csp).toContain("script-src 'self' 'nonce-");
+  expect(csp).toContain("https://challenges.cloudflare.com");
+  expect(csp).toContain("frame-src 'self' https://challenges.cloudflare.com");
+  expect(csp).toContain("frame-ancestors 'none'");
   expect(headers["x-content-type-options"]).toBe("nosniff");
   expect(headers["x-frame-options"]).toBe("DENY");
   expect(headers["x-request-id"]).toBeTruthy();

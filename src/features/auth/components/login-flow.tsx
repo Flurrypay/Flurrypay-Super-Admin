@@ -42,24 +42,31 @@ import { getUserMessage, toAppError } from "@/lib/api/errors";
 
 import {
   completeForcedPasswordReset,
+  completeForgotPasswordReset,
   confirmOnboardingTotp,
   type LoginStep,
   resendEmailCode,
   sendDeviceChallengeSms,
+  sendForgotPasswordCode,
   sendOnboardingPhoneOtp,
   startOnboardingTotp,
   submitEmailCode,
   submitPassword,
   submitTotp,
   verifyDeviceChallenge,
+  verifyForgotPasswordCode,
   verifyOnboardingPhoneOtp,
 } from "../api";
 import { safeNextPath } from "../safe-redirect";
 import { type SessionEndReason, sessionStore, useHasHydrated, useSessionState } from "../session";
 import { TotpEnrolment } from "./totp-enrolment";
+import { TurnstileChallenge } from "./turnstile-challenge";
 
 type Step =
   | { kind: "credentials" }
+  | { kind: "forgot-email"; initialEmail: string }
+  | { kind: "forgot-code"; email: string }
+  | { kind: "forgot-password"; email: string; token: string }
   | { kind: "email-code"; email: string }
   | { kind: "totp"; email: string }
   | { kind: "password-reset"; email: string }
@@ -140,7 +147,44 @@ export function LoginFlow() {
           </AlertDescription>
         </Alert>
       )}
-      {step.kind === "credentials" && <CredentialsStep onResult={advance} />}
+      {step.kind === "credentials" && (
+        <CredentialsStep
+          onResult={advance}
+          onForgot={(email) => {
+            setStep({ kind: "forgot-email", initialEmail: email });
+          }}
+        />
+      )}
+      {step.kind === "forgot-email" && (
+        <ForgotEmailStep
+          initialEmail={step.initialEmail}
+          onBack={restart}
+          onSent={(email) => {
+            setStep({ kind: "forgot-code", email });
+          }}
+        />
+      )}
+      {step.kind === "forgot-code" && (
+        <ForgotCodeStep
+          email={step.email}
+          onBack={() => {
+            setStep({ kind: "forgot-email", initialEmail: step.email });
+          }}
+          onVerified={(token) => {
+            setStep({ kind: "forgot-password", email: step.email, token });
+          }}
+        />
+      )}
+      {step.kind === "forgot-password" && (
+        <ForgotPasswordResetStep
+          email={step.email}
+          token={step.token}
+          onBack={() => {
+            setStep({ kind: "forgot-code", email: step.email });
+          }}
+          onDone={restart}
+        />
+      )}
       {step.kind === "email-code" && (
         <EmailCodeStep email={step.email} onResult={advance} onBack={restart} />
       )}
@@ -196,7 +240,10 @@ const credentialsSchema = z.object({
   password: z.string().min(1, "Enter your password"),
 });
 
-function CredentialsStep({ onResult }: StepProps) {
+function CredentialsStep({
+  onResult,
+  onForgot,
+}: StepProps & { onForgot: (email: string) => void }) {
   const form = useForm<
     z.input<typeof credentialsSchema>,
     unknown,
@@ -227,6 +274,225 @@ function CredentialsStep({ onResult }: StepProps) {
         />
         <FormError message={submit.error} />
         <SubmitButton pending={submit.pending}>Continue</SubmitButton>
+        <Button
+          type="button"
+          variant="link"
+          className="h-auto justify-self-end p-0 text-muted-foreground"
+          onClick={() => {
+            onForgot(form.getValues("email").trim().toLowerCase());
+          }}
+        >
+          Forgot password?
+        </Button>
+      </form>
+    </Form>
+  );
+}
+
+const forgotEmailSchema = z.object({
+  email: z.string().trim().toLowerCase().pipe(z.email("Enter a valid work email address")),
+});
+
+function ForgotEmailStep({
+  initialEmail,
+  onBack,
+  onSent,
+}: {
+  initialEmail: string;
+  onBack: () => void;
+  onSent: (email: string) => void;
+}) {
+  const form = useForm<
+    z.input<typeof forgotEmailSchema>,
+    unknown,
+    z.output<typeof forgotEmailSchema>
+  >({
+    resolver: zodResolver(forgotEmailSchema),
+    defaultValues: { email: initialEmail },
+  });
+  const [challengeToken, setChallengeToken] = useState<string | null>(null);
+  const [challengeVersion, setChallengeVersion] = useState(0);
+  const submit = useSubmit(form, async ({ email }) => {
+    if (!challengeToken) return;
+    try {
+      await sendForgotPasswordCode({ email, turnstileToken: challengeToken });
+      onSent(email);
+    } finally {
+      setChallengeToken(null);
+      setChallengeVersion((version) => version + 1);
+    }
+  });
+
+  return (
+    <Form {...form}>
+      <form onSubmit={submit.handler} noValidate className="grid gap-4">
+        <BackButton onClick={onBack} />
+        <StepHeading
+          icon={<MailIcon aria-hidden />}
+          title="Recover your password"
+          description="Enter your work email. If it belongs to an admin account, we will send a reset code."
+        />
+        <Field
+          control={form.control}
+          name="email"
+          label="Work email"
+          render={(field) => <Input type="email" autoComplete="email" autoFocus {...field} />}
+        />
+        <TurnstileChallenge
+          key={challengeVersion}
+          action="admin_reset_send"
+          onToken={setChallengeToken}
+        />
+        <FormError message={submit.error} />
+        <SubmitButton pending={submit.pending} disabled={!challengeToken}>
+          Send recovery code
+        </SubmitButton>
+      </form>
+    </Form>
+  );
+}
+
+const forgotCodeSchema = z.object({ code: code6 });
+
+function ForgotCodeStep({
+  email,
+  onBack,
+  onVerified,
+}: {
+  email: string;
+  onBack: () => void;
+  onVerified: (token: string) => void;
+}) {
+  const form = useForm<
+    z.input<typeof forgotCodeSchema>,
+    unknown,
+    z.output<typeof forgotCodeSchema>
+  >({
+    resolver: zodResolver(forgotCodeSchema),
+    defaultValues: { code: "" },
+  });
+  const [challengeToken, setChallengeToken] = useState<string | null>(null);
+  const [challengeVersion, setChallengeVersion] = useState(0);
+  const submit = useSubmit(form, async ({ code }) => {
+    if (!challengeToken) return;
+    try {
+      const result = await verifyForgotPasswordCode({
+        email,
+        code,
+        turnstileToken: challengeToken,
+      });
+      onVerified(result.token);
+    } finally {
+      setChallengeToken(null);
+      setChallengeVersion((version) => version + 1);
+    }
+  });
+
+  return (
+    <Form {...form}>
+      <form onSubmit={submit.handler} noValidate className="grid gap-4">
+        <BackButton onClick={onBack} />
+        <StepHeading
+          icon={<MailIcon aria-hidden />}
+          title="Verify your recovery code"
+          description={`Enter the 6-digit code sent to ${email}.`}
+        />
+        <Field
+          control={form.control}
+          name="code"
+          label="Recovery code"
+          render={(field) => (
+            <Input
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              autoFocus
+              className="font-mono tracking-widest"
+              {...field}
+            />
+          )}
+        />
+        <TurnstileChallenge
+          key={challengeVersion}
+          action="admin_reset_verify"
+          onToken={setChallengeToken}
+        />
+        <FormError message={submit.error} />
+        <SubmitButton pending={submit.pending} disabled={!challengeToken}>
+          Verify code
+        </SubmitButton>
+      </form>
+    </Form>
+  );
+}
+
+const forgotPasswordResetSchema = z
+  .object({
+    newPassword: z
+      .string()
+      .min(12, "Use at least 12 characters")
+      .max(128)
+      .refine(
+        (value) => /[a-z]/.test(value) && /[A-Z]/.test(value) && /\d/.test(value),
+        "Mix upper- and lower-case letters and numbers",
+      ),
+    confirmNewPassword: z.string(),
+  })
+  .refine((value) => value.newPassword === value.confirmNewPassword, {
+    path: ["confirmNewPassword"],
+    message: "Passwords do not match",
+  });
+
+function ForgotPasswordResetStep({
+  email,
+  token,
+  onBack,
+  onDone,
+}: {
+  email: string;
+  token: string;
+  onBack: () => void;
+  onDone: () => void;
+}) {
+  const form = useForm<
+    z.input<typeof forgotPasswordResetSchema>,
+    unknown,
+    z.output<typeof forgotPasswordResetSchema>
+  >({
+    resolver: zodResolver(forgotPasswordResetSchema),
+    defaultValues: { newPassword: "", confirmNewPassword: "" },
+  });
+  const submit = useSubmit(form, async (values) => {
+    await completeForgotPasswordReset(token, values);
+    toast.success("Password reset. Sign in with your new password.");
+    onDone();
+  });
+
+  return (
+    <Form {...form}>
+      <form onSubmit={submit.handler} noValidate className="grid gap-4">
+        <BackButton onClick={onBack} />
+        <StepHeading
+          icon={<KeyRoundIcon aria-hidden />}
+          title="Choose a new password"
+          description={`Set a new password for ${email}.`}
+        />
+        <Field
+          control={form.control}
+          name="newPassword"
+          label="New password"
+          hint="At least 12 characters, mixing upper- and lower-case letters and numbers."
+          render={(field) => (
+            <Input type="password" autoComplete="new-password" autoFocus {...field} />
+          )}
+        />
+        <Field
+          control={form.control}
+          name="confirmNewPassword"
+          label="Confirm new password"
+          render={(field) => <Input type="password" autoComplete="new-password" {...field} />}
+        />
+        <FormError message={submit.error} />
+        <SubmitButton pending={submit.pending}>Save password</SubmitButton>
       </form>
     </Form>
   );
@@ -826,9 +1092,17 @@ function FormError({ message }: { message: string | null | undefined }) {
   );
 }
 
-function SubmitButton({ pending, children }: { pending: boolean; children: ReactNode }) {
+function SubmitButton({
+  pending,
+  disabled = false,
+  children,
+}: {
+  pending: boolean;
+  disabled?: boolean;
+  children: ReactNode;
+}) {
   return (
-    <Button type="submit" size="lg" disabled={pending}>
+    <Button type="submit" size="lg" disabled={pending || disabled}>
       {pending && <LoaderCircleIcon className="animate-spin" aria-hidden />}
       {children}
     </Button>

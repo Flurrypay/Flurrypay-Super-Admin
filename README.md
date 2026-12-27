@@ -190,7 +190,7 @@ When a mutation fails with `ValidationError`, `applyFieldErrors(error, form.setE
 
 ## Authentication
 
-Sign-in follows the API's admin flow: password, emailed code, then an authenticator code or a recovery code (`features/auth`). New staff complete onboarding (password reset, 2FA, phone), and unrecognised devices pass a device challenge.
+Sign-in follows the API's admin flow: password, emailed code, then an authenticator code or a recovery code (`features/auth`). Forgot-password recovery uses a Cloudflare Turnstile challenge before sending or verifying a reset code. New staff complete onboarding (password reset, 2FA, phone), and unrecognised devices pass a device challenge.
 
 - **Session:** the API returns a bearer JWT. The console keeps it in `sessionStorage` (per tab, cleared when the tab closes), never in `localStorage`, and sends it on every request with `credentials: "include"`, so the API's HttpOnly device cookie binds staff sessions to their browser. Active sessions are renewed before they expire, up to 12 hours after sign-in.
 - **Session end:** expired, terminated (signed in elsewhere), device-mismatch and suspended responses sign the admin out with an explanation, and the query cache is cleared. Step-up failures (wrong password, PIN or 2FA code on a sensitive action) never do.
@@ -198,10 +198,11 @@ Sign-in follows the API's admin flow: password, emailed code, then an authentica
 
 ## Security
 
-- **CSP:** nonce-based `script-src` with `'strict-dynamic'`, generated per request in `src/proxy.ts`. `connect-src` is limited to self and the API origin, `img-src` adds the API origin and `res.cloudinary.com` (legacy KYC uploads), and `frame-ancestors 'none'` is set.
+- **CSP:** nonce-based `script-src` with `'strict-dynamic'`, generated per request in `src/proxy.ts`. Cloudflare Turnstile is allowlisted for scripts, frames and connections; `img-src` adds the API origin and `res.cloudinary.com` (legacy KYC uploads), and `frame-ancestors 'none'` is set.
 - **Data minimisation:** every API response is parsed with an allowlist schema, so fields the console doesn't need (password hashes, identity numbers, provider credentials) never reach components, caches or exports. Pages are rendered per request so the nonce can be applied.
 - **Headers** (`src/config/security.ts`): `X-Content-Type-Options`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy`, `Cross-Origin-Opener-Policy`, and HSTS in production. `X-Powered-By` is disabled.
 - **Environment:** validated at build and startup. Server-only variables throw if accessed in client code, and `server-only` guards the logger and server API client.
+- **Turnstile:** `NEXT_PUBLIC_TURNSTILE_SITE_KEY` is a public build-time variable for the admin hostname. The matching `CLOUDFLARE_TURNSTILE_SECRET_KEY` is backend-only and must not be committed or sent to the browser.
 - **Logging:** pino redacts credential, card and identity fields (`src/lib/logger.ts`). Treat redaction as a safety net, and never log sensitive values intentionally.
 - **Errors:** users only ever see `userMessage`. Server Component errors reach the browser as an opaque digest, and details are logged server-side via `src/instrumentation.ts`.
 - **Money:** amounts are exact decimal strings from parse to display (`src/lib/api/schema-helpers.ts`, `src/lib/format.ts`). The console never does arithmetic on them. Never use floating point for money.

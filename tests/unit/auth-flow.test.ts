@@ -1,7 +1,13 @@
 // @vitest-environment node
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { submitEmailCode, submitPassword } from "@/features/auth/api";
+import {
+  completeForgotPasswordReset,
+  sendForgotPasswordCode,
+  submitEmailCode,
+  submitPassword,
+  verifyForgotPasswordCode,
+} from "@/features/auth/api";
 import { sessionStore } from "@/features/auth/session";
 import { adminApi } from "@/lib/api/admin-client";
 
@@ -96,6 +102,46 @@ describe("session handling", () => {
     ];
     headers.forEach((_value, key) => {
       expect(allowed).toContain(key);
+    });
+  });
+
+  describe("admin password recovery API", () => {
+    it("sends challenge tokens and uses the scoped reset token only for the final password update", async () => {
+      respond(200, {
+        message: "If that email belongs to an admin account, a reset code will be sent.",
+      });
+      await sendForgotPasswordCode({
+        email: "admin@example.com",
+        turnstileToken: "send-challenge",
+      });
+      const sendCall = vi.mocked(fetch).mock.calls[0];
+      expect(sendCall?.[0]).toContain("/flurrypay-website-admin/sendForgotPasswordMail");
+      const sendBody = sendCall?.[1]?.body;
+      if (typeof sendBody !== "string") throw new Error("Expected a JSON request body.");
+      expect(JSON.parse(sendBody)).toEqual({
+        email: "admin@example.com",
+        turnstileToken: "send-challenge",
+      });
+
+      respond(200, { message: "Code verified successfully", token: "scoped-reset-token" });
+      await expect(
+        verifyForgotPasswordCode({
+          email: "admin@example.com",
+          code: "123456",
+          turnstileToken: "verify-challenge",
+        }),
+      ).resolves.toEqual({ message: "Code verified successfully", token: "scoped-reset-token" });
+
+      respond(200, { message: "Password reset successfully. Please log in." });
+      await completeForgotPasswordReset("scoped-reset-token", {
+        newPassword: "NewPassword123",
+        confirmNewPassword: "NewPassword123",
+      });
+      const resetCall = vi.mocked(fetch).mock.calls[0];
+      expect(resetCall?.[0]).toContain("/flurrypay-website-admin/resetForgotPassword");
+      expect(new Headers(resetCall?.[1]?.headers).get("Authorization")).toBe(
+        "Bearer scoped-reset-token",
+      );
     });
   });
 });

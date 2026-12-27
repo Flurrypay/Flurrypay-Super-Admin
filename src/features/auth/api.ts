@@ -9,6 +9,37 @@ const base = adminPaths.core;
 
 /* ─── Login state machine ────────────────────────────────────────────────── */
 
+const resetMessageSchema = z.object({ message: z.string() });
+
+export function sendForgotPasswordCode(input: { email: string; turnstileToken: string }) {
+  return adminApi.post(`${base}/sendForgotPasswordMail`, input, {
+    schema: resetMessageSchema,
+    skipAuth: true,
+  });
+}
+
+export function verifyForgotPasswordCode(input: {
+  email: string;
+  code: string;
+  turnstileToken: string;
+}) {
+  return adminApi.post(`${base}/verifyForgotPasswordCode`, input, {
+    schema: resetMessageSchema.extend({ token: z.string().min(1) }),
+    skipAuth: true,
+  });
+}
+
+export function completeForgotPasswordReset(
+  token: string,
+  input: { newPassword: string; confirmNewPassword: string },
+) {
+  return adminApi.post(`${base}/resetForgotPassword`, input, {
+    schema: resetMessageSchema,
+    headers: bearer(token),
+    skipAuth: true,
+  });
+}
+
 const loginStepSchema = z.union([
   z
     .object({ token: z.string().min(1) })

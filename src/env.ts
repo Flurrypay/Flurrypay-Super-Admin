@@ -51,6 +51,7 @@ export const env = createEnv({
   },
   client: {
     NEXT_PUBLIC_API_URL: apiUrl,
+    NEXT_PUBLIC_TURNSTILE_SITE_KEY: z.string().min(1).optional(),
     NEXT_PUBLIC_PREVIEW_MODE: z
       .enum(["true", "false"])
       .default(previewDefault)
@@ -59,6 +60,7 @@ export const env = createEnv({
   experimental__runtimeEnv: {
     NODE_ENV: process.env.NODE_ENV,
     NEXT_PUBLIC_API_URL: process.env.NEXT_PUBLIC_API_URL,
+    NEXT_PUBLIC_TURNSTILE_SITE_KEY: process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY,
     NEXT_PUBLIC_PREVIEW_MODE: process.env.NEXT_PUBLIC_PREVIEW_MODE,
   },
   emptyStringAsUndefined: true,
