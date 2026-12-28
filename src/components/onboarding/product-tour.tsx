@@ -71,10 +71,6 @@ const MODULE_STEPS: Record<string, Omit<TourStep, "target">> = {
     title: "Reports",
     body: "Transactions and sign-ups per day over any period up to a year, with a table view of every value.",
   },
-  stranded: {
-    title: "Stranded transfers",
-    body: "Customers who were debited for a transfer that was neither delivered nor returned. Check here daily.",
-  },
   compliance: {
     title: "Compliance",
     body: "Monitoring alerts and the suspicious activity report register. Never tell a customer a report exists.",

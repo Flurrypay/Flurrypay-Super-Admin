@@ -80,11 +80,6 @@ export function HelpDialog({ open, onOpenChange, items, onStartTour }: HelpDialo
               Amounts are shown exactly as the ledger stores them, with no rounding. Naira values of
               crypto holdings are estimates at the current rate.
             </Term>
-            <Term title="Stranded transfer">
-              A transfer where the customer was debited but the money was neither confirmed
-              delivered nor returned. Resolve it as <strong>delivered</strong> (no money moves) or{" "}
-              <strong>refund</strong> (the principal goes back to the customer).
-            </Term>
             <Term title="Holds and cases">
               A <strong>hold</strong> stops part of a customer&apos;s naira balance being spent; the
               rest stays usable. A <strong>case</strong> is the review behind it. Clearing a case

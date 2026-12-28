@@ -245,24 +245,6 @@ export const TEST_TREASURY_MOVEMENTS = [
   },
 ];
 
-export const TEST_STRANDED = [
-  {
-    reference: "TEST-STRANDED-0001",
-    transactionType: "FIAT_WITHDRAWAL",
-    status: "PROCESSING",
-    userId: "usr-0001",
-    email: "test.customer@example.com",
-    fullName: "Test Customer",
-    amountNaira: 20000,
-    feeAlreadyRefundedNaira: 0,
-    owedNaira: 20000,
-    ageHours: 30,
-    createdAt: "2026-09-22T06:00:00.000Z",
-    stage: "provider_submitted",
-    alreadyRefunded: false,
-  },
-];
-
 /** Exported so specs can build their own handler tables and still be type-checked. */
 export type Handler = (route: Route, url: URL, body: unknown) => unknown;
 
@@ -382,13 +364,6 @@ export async function mockApi(
       }),
     "GET /flurrypay-website-admin/search": (route) => json(route, 200, { users: [] }),
     "GET /flurrypay-website-admin/roles": (route) => json(route, 200, { roles: [] }),
-    "GET /flurrypay-website-admin-stranded/summary": (route) =>
-      json(route, 200, { success: true, data: { count: 0, totalNaira: 0, oldestHours: 0 } }),
-    "GET /flurrypay-website-admin-stranded": (route) =>
-      json(route, 200, {
-        success: true,
-        data: { items: TEST_STRANDED, summary: { count: 1, totalNaira: 20000, oldestHours: 30 } },
-      }),
     "GET /flurrypay-website-admin-compliance/dashboard": (route) =>
       json(route, 200, {
         success: true,

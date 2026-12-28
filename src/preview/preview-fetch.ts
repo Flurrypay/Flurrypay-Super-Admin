@@ -26,7 +26,6 @@ import {
   reversalCandidates,
   riskCases,
   roles,
-  strandedTransfers,
   supportMessages,
   transactions,
   treasuryMovements,
@@ -1402,42 +1401,6 @@ route("DELETE", `${core}/:id`, (_r, [id]) => {
   return ok("Administrator removed.");
 });
 
-// Operations
-route("GET", adminPaths.stranded, () => {
-  const items = strandedTransfers.filter((s) => !s.alreadyRefunded);
-  return json({ success: true, data: { items, summary: strandedSummary() } });
-});
-function strandedSummary() {
-  const open = strandedTransfers.filter((s) => !s.alreadyRefunded);
-  return {
-    count: open.length,
-    totalNaira: open.reduce((sum, s) => sum + s.owedNaira, 0),
-    oldestHours: open.length ? Math.max(...open.map((s) => s.ageHours)) : 0,
-  };
-}
-route("GET", `${adminPaths.stranded}/summary`, () =>
-  json({ success: true, data: strandedSummary() }),
-);
-for (const resolution of ["delivered", "refund"]) {
-  route("POST", `${adminPaths.stranded}/:ref/${resolution}`, (req, [ref]) => {
-    const item = strandedTransfers.find((s) => s.reference === decodeURIComponent(ref ?? ""));
-    if (!item) return notFound("Transaction not found");
-    item.alreadyRefunded = true;
-    audit(
-      "STRANDED_TRANSFER_RESOLVED",
-      { reference: item.reference, resolution: resolution.toUpperCase(), note: req.body.note },
-      { type: "transaction", id: item.reference },
-      req.body.note as string,
-    );
-    return json({
-      success: true,
-      message:
-        resolution === "refund"
-          ? `₦${item.owedNaira.toLocaleString()} returned to the customer.`
-          : "Marked as delivered.",
-    });
-  });
-}
 route("GET", `${core}/reversal-candidates`, () =>
   json({ success: true, data: reversalCandidates, count: reversalCandidates.length }),
 );

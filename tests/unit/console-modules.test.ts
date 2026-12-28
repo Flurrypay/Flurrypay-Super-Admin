@@ -5,7 +5,6 @@ import { adminAccountSchema, invitationState } from "@/features/administrators/a
 import { auditEntrySchema, auditFilters } from "@/features/audit/api";
 import { canAccess } from "@/features/auth/permissions";
 import { alertSchema } from "@/features/compliance/api";
-import { strandedTransferSchema } from "@/features/operations/api";
 import { formatAge } from "@/features/operations/format";
 import { payoutProviderSchema } from "@/features/treasury/api";
 import { userFilters } from "@/features/users/api";
@@ -122,19 +121,6 @@ describe("new module schemas", () => {
     expect(json).not.toContain("argon2");
     expect(json).not.toContain("22212345678");
     expect(parsed.user?.firstName).toBe("Ada");
-  });
-
-  it("keeps stranded amounts as exact decimal strings", () => {
-    const parsed = strandedTransferSchema.parse({
-      reference: "TRX-1",
-      userId: "u1",
-      amountNaira: 125000.5,
-      owedNaira: "125000.50",
-      feeAlreadyRefundedNaira: 0,
-      ageHours: 30,
-    });
-    expect(parsed.owedNaira).toBe("125000.50");
-    expect(parsed.amountNaira).toBe("125000.5");
   });
 
   it("never keeps payout provider credentials, even masked", () => {

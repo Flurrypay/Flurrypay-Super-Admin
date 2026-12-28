@@ -32,7 +32,7 @@ const adminPaths = {
   financial: "/flurrypay-website-admin-financial",
   wallet: "/flurrypay-website-admin-wallet",
   notifications: "/flurrypay-website-admin-notifications",
-  stranded: "/flurrypay-website-admin-stranded",
+  recovery: "/flurrypay-website-admin-recovery",
   compliance: "/flurrypay-website-admin-compliance",
   risk: "/flurrypay-website-admin-risk",
   support: "/flurrypay-website-admin-support",
@@ -50,7 +50,7 @@ const MOUNTS = [
   [adminPaths.financial, "adminFinancial.ts"],
   [adminPaths.wallet, "adminWallet.ts"],
   [adminPaths.notifications, "adminNotifications.ts"],
-  [adminPaths.stranded, "strandedTransfers.ts"],
+  [adminPaths.recovery, "transactionRecovery.ts"],
   [adminPaths.compliance, "compliance.ts"],
   [adminPaths.risk, "riskMonitoring.ts"],
   // riskMonitoring.ts ends with `riskRouter.use(fraudOperationsRouter)`.

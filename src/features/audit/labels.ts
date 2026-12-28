@@ -53,6 +53,11 @@ export const AUDIT_ACTIONS: Record<string, ActionInfo> = {
     category: "Money",
     tone: "warning",
   },
+  PAYOUT_RECOVERY_RESOLVED: {
+    label: "Resolved payout",
+    category: "Money",
+    tone: "warning",
+  },
   PAYOUT_PROVIDER_SWITCHED: {
     label: "Switched payout provider",
     category: "Money",

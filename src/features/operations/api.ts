@@ -4,60 +4,6 @@ import { adminApi } from "@/lib/api/admin-client";
 import { adminPaths } from "@/lib/api/admin-paths";
 import { decimal, nullableString, timestamp } from "@/lib/api/schema-helpers";
 
-const stranded = adminPaths.stranded;
-
-/* ─── Stranded transfers ─────────────────────────────────────────────────── */
-
-export const strandedTransferSchema = z.object({
-  reference: z.string(),
-  transactionType: z.string().catch(""),
-  status: z.string().catch(""),
-  userId: z.string(),
-  email: nullableString,
-  fullName: z.string().catch(""),
-  phoneNumber: nullableString,
-  amountNaira: decimal,
-  feeAlreadyRefundedNaira: decimal,
-  /** Principal only; a fee already returned is not owed again. */
-  owedNaira: decimal,
-  ageHours: z.number().catch(0),
-  createdAt: timestamp,
-  externalId: nullableString,
-  stage: nullableString,
-  alreadyRefunded: z.boolean().catch(false),
-  bankName: nullableString,
-  accountNumber: nullableString,
-});
-export type StrandedTransfer = z.output<typeof strandedTransferSchema>;
-
-const strandedSummarySchema = z.object({
-  count: z.number().catch(0),
-  totalNaira: decimal,
-  oldestHours: z.number().catch(0),
-});
-export type StrandedSummary = z.output<typeof strandedSummarySchema>;
-
-/** Transfers debited from the customer but neither delivered nor returned, oldest first. */
-export function fetchStrandedTransfers(includeResolved: boolean, signal?: AbortSignal) {
-  return adminApi.get(stranded, {
-    query: { includeResolved: includeResolved ? "true" : undefined },
-    schema: z
-      .object({
-        data: z.object({ items: z.array(strandedTransferSchema), summary: strandedSummarySchema }),
-      })
-      .transform((v) => v.data),
-    signal,
-    timeoutMs: 45_000,
-  });
-}
-
-export function fetchStrandedSummary(signal?: AbortSignal) {
-  return adminApi.get(`${stranded}/summary`, {
-    schema: z.object({ data: strandedSummarySchema }).transform((v) => v.data),
-    signal,
-  });
-}
-
 const messageSchema = z.object({ message: z.string().catch("") });
 
 export const providerStatusSchema = z.object({
@@ -114,25 +60,22 @@ export type ProviderStatus = z.output<typeof providerStatusSchema>;
 
 /** Real-time ground truth query against the active payout provider switch. */
 export function checkProviderStatus(reference: string, signal?: AbortSignal) {
-  return adminApi.get(`${stranded}/${encodeURIComponent(reference)}/check-status`, {
+  return adminApi.get(`${adminPaths.recovery}/${encodeURIComponent(reference)}/check-status`, {
     schema: z.object({ data: providerStatusSchema }).transform((v) => v.data),
     signal,
   });
 }
 
 /** The provider did deliver it: corrects the status, moves no money (company withdrawal permission + 2FA). */
-export function markStrandedDelivered(
-  reference: string,
-  input: { note: string; twoFACode: string },
-) {
-  return adminApi.post(`${stranded}/${encodeURIComponent(reference)}/delivered`, input, {
+export function markPayoutDelivered(reference: string, input: { note: string; twoFACode: string }) {
+  return adminApi.post(`${adminPaths.recovery}/${encodeURIComponent(reference)}/delivered`, input, {
     schema: messageSchema,
   });
 }
 
 /** The provider never sent it: returns the principal to the customer (company withdrawal permission + 2FA). */
-export function refundStranded(reference: string, input: { note: string; twoFACode: string }) {
-  return adminApi.post(`${stranded}/${encodeURIComponent(reference)}/refund`, input, {
+export function refundPayout(reference: string, input: { note: string; twoFACode: string }) {
+  return adminApi.post(`${adminPaths.recovery}/${encodeURIComponent(reference)}/refund`, input, {
     schema: messageSchema,
   });
 }
@@ -189,7 +132,11 @@ export function refundAfterTrace(
     twoFACode: string;
   },
 ) {
-  return adminApi.post(`${stranded}/${encodeURIComponent(reference)}/trace-refund`, input, {
-    schema: messageSchema,
-  });
+  return adminApi.post(
+    `${adminPaths.recovery}/${encodeURIComponent(reference)}/trace-refund`,
+    input,
+    {
+      schema: messageSchema,
+    },
+  );
 }

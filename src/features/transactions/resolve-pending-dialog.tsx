@@ -26,9 +26,9 @@ import { useAdmin } from "@/features/auth/admin-context";
 import { hasPermission } from "@/features/auth/permissions";
 import {
   checkProviderStatus,
-  markStrandedDelivered,
+  markPayoutDelivered,
   refundAfterTrace,
-  refundStranded,
+  refundPayout,
 } from "@/features/operations/api";
 
 import { PayoutOutcome } from "./payout-outcome";
@@ -121,14 +121,13 @@ export function ResolvePendingDialog({
           twoFACode,
         });
       }
-      return refundStranded(reference, { note, twoFACode });
+      return refundPayout(reference, { note, twoFACode });
     },
     onSuccess: async (data) => {
       toast.success(data.message || "Transaction refunded to customer wallet (amount + fee).");
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["transaction", reference] }),
         queryClient.invalidateQueries({ queryKey: ["transactions"] }),
-        queryClient.invalidateQueries({ queryKey: ["stranded"] }),
         queryClient.invalidateQueries({ queryKey: ["audit-log"] }),
       ]);
       setConfirmAction(null);
@@ -139,14 +138,13 @@ export function ResolvePendingDialog({
 
   const markDeliveredMutation = useMutation({
     mutationFn: async ({ note, twoFACode }: { note: string; twoFACode: string }) => {
-      return markStrandedDelivered(reference, { note, twoFACode });
+      return markPayoutDelivered(reference, { note, twoFACode });
     },
     onSuccess: async (data) => {
       toast.success(data.message || "Transaction marked as delivered.");
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["transaction", reference] }),
         queryClient.invalidateQueries({ queryKey: ["transactions"] }),
-        queryClient.invalidateQueries({ queryKey: ["stranded"] }),
         queryClient.invalidateQueries({ queryKey: ["audit-log"] }),
       ]);
       setConfirmAction(null);

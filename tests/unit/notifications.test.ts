@@ -44,9 +44,7 @@ describe("notification deep links", () => {
 
   it("routes screens that have no id, and refuses entities that need one", () => {
     expect(notificationTarget(notification({ entityType: "treasury" }))).toBe("/treasury");
-    expect(notificationTarget(notification({ entityType: "stranded" }))).toBe(
-      "/operations/stranded",
-    );
+    expect(notificationTarget(notification({ entityType: "stranded" }))).toBe("/transactions");
     expect(notificationTarget(notification({ entityType: "user" }))).toBeNull();
   });
 
@@ -56,7 +54,7 @@ describe("notification deep links", () => {
 
   it("falls back to an explicit console path when no entity is recorded", () => {
     expect(notificationTarget(notification({ link: "/operations/stranded?age=24" }))).toBe(
-      "/operations/stranded?age=24",
+      "/transactions",
     );
   });
 

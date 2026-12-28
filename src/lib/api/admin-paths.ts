@@ -8,7 +8,7 @@ export const adminPaths = {
   /** Company crypto reserves: balances, deposit addresses, withdrawals. */
   wallet: "/flurrypay-website-admin-wallet",
   notifications: "/flurrypay-website-admin-notifications",
-  stranded: "/flurrypay-website-admin-stranded",
+  recovery: "/flurrypay-website-admin-recovery",
   compliance: "/flurrypay-website-admin-compliance",
   risk: "/flurrypay-website-admin-risk",
   /** Appeals and contact-us messages, merged into one inbox by the API. */

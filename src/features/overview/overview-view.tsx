@@ -4,7 +4,6 @@ import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ClipboardListIcon,
   ClockIcon,
-  HourglassIcon,
   LoaderCircleIcon,
   ScaleIcon,
   ScanFaceIcon,
@@ -33,7 +32,6 @@ import { hasPermission } from "@/features/auth/permissions";
 import { fetchComplianceDashboard } from "@/features/compliance/api";
 import { fetchKycQueue } from "@/features/kyc/api";
 import { KycWorkflowOverview } from "@/features/kyc/kyc-workflow-overview";
-import { fetchStrandedSummary } from "@/features/operations/api";
 import { fetchUsersReport } from "@/features/reports/api";
 import { fetchRiskOverview } from "@/features/risk/api";
 import { countTransactions, fetchTransactions } from "@/features/transactions/api";
@@ -89,11 +87,6 @@ export function OverviewView() {
   });
   const newUsers = users.data?.signups.reduce((sum, day) => sum + day.count, 0);
 
-  const stranded = useQuery({
-    queryKey: ["overview", "stranded"],
-    queryFn: ({ signal }) => fetchStrandedSummary(signal),
-    enabled: canTx,
-  });
   const compliance = useQuery({
     queryKey: ["overview", "compliance"],
     queryFn: ({ signal }) => fetchComplianceDashboard(signal),
@@ -116,16 +109,9 @@ export function OverviewView() {
     enabled: canAudit,
   });
 
-  const tracked = [
-    ...counts,
-    kyc,
-    users,
-    stranded,
-    compliance,
-    risk,
-    recentFailures,
-    recentAudit,
-  ].filter((q) => q.fetchStatus !== "idle" || q.isSuccess);
+  const tracked = [...counts, kyc, users, compliance, risk, recentFailures, recentAudit].filter(
+    (q) => q.fetchStatus !== "idle" || q.isSuccess,
+  );
   const loadedAt = tracked.map((q) => q.dataUpdatedAt).filter((t) => t > 0);
   // The oldest of the loaded sections, so "Updated …" never overstates freshness.
   const updatedAt = loadedAt.length > 0 ? Math.min(...loadedAt) : 0;
@@ -206,18 +192,6 @@ export function OverviewView() {
                 href={"/transactions?status=PENDING&sort=createdAt&dir=asc"}
               />
             </>
-          )}
-          {canTx && (
-            <Metric
-              label="Stranded transfers"
-              value={stranded.data?.count}
-              icon={HourglassIcon}
-              attention
-              isPending={stranded.isPending}
-              isError={stranded.isError}
-              definition="Customers debited for transfers that were neither delivered nor returned."
-              href="/operations/stranded"
-            />
           )}
           {canCompliance && (
             <>

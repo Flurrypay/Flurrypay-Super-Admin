@@ -32,7 +32,7 @@ const TARGET_LABEL: Record<string, string> = {
   kyc: "Open KYC review",
   supportMessage: "Open message",
   chatRoom: "Open conversation",
-  stranded: "Open stranded transfers",
+  stranded: "Open transactions",
   treasury: "Open treasury",
 };
 

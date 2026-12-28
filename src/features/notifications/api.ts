@@ -128,7 +128,8 @@ export function markAllNotificationsRead() {
 export function notificationTarget(notification: AdminNotification): Route | null {
   const fromEntity = entityRoute(notification.entityType, notification.entityId);
   if (fromEntity) return fromEntity;
-  return safeInternalPath(notification.link);
+  const safePath = safeInternalPath(notification.link);
+  return safePath?.startsWith("/operations/stranded") ? "/transactions" : safePath;
 }
 
 function entityRoute(
@@ -137,11 +138,10 @@ function entityRoute(
 ): Route | null {
   if (!entityType) return null;
 
-  // Screens that need no id. Stranded transfers are one of them: that view has
-  // no per-reference deep link, and sending a reference it ignores would put a
-  // parameter in the URL that quietly does nothing.
+  // Screens that need no id.
   if (entityType === "treasury") return "/treasury";
-  if (entityType === "stranded") return "/operations/stranded";
+  // Keep old notifications readable after their dedicated queue was retired.
+  if (entityType === "stranded") return "/transactions";
 
   if (!entityId) return null;
   const id = encodeURIComponent(entityId);

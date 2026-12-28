@@ -94,17 +94,6 @@ const LAST = [
   "Salami",
   "Chukwu",
 ];
-const BANKS = [
-  "Access Bank",
-  "GTBank",
-  "Zenith Bank",
-  "First Bank",
-  "UBA",
-  "Kuda",
-  "Opay",
-  "Moniepoint",
-];
-
 export interface PreviewUser {
   id: string;
   email: string;
@@ -760,32 +749,6 @@ export const auditLogs = Array.from({ length: 160 }, (_, i) => {
 
 /* ─── Operations ─────────────────────────────────────────────────────────── */
 
-export const strandedTransfers = transactions
-  .filter((t) => t.transactionType === "FIAT_WITHDRAWAL" && t.status === "PROCESSING")
-  .slice(0, 5)
-  .map((t) => {
-    const u = users.find((x) => x.id === t.userId);
-    return {
-      reference: t.reference,
-      transactionType: t.transactionType,
-      status: t.status,
-      userId: t.userId,
-      email: u?.email ?? null,
-      fullName: u ? fullName(u) : "",
-      phoneNumber: u?.phoneNumber ?? null,
-      amountNaira: Number(t.amount),
-      feeAlreadyRefundedNaira: 0,
-      owedNaira: Number(t.amount),
-      ageHours: Math.floor((NOW - Date.parse(t.createdAt)) / HOUR),
-      createdAt: t.createdAt,
-      externalId: t.externalId,
-      stage: "provider_submitted",
-      alreadyRefunded: false,
-      bankName: pick(BANKS),
-      accountNumber: `${int(1_000_000_000, 9_999_999_999)}`,
-    };
-  });
-
 export const reversalCandidates = transactions
   .filter((t) => t.status === "FAILED" && t.currency === "NGN")
   .slice(0, 6)
@@ -1148,19 +1111,6 @@ export const rates = {
  * carries neither, to exercise the unlinked case.
  */
 export const notifications = [
-  {
-    id: uuid(),
-    title: "Stranded transfers need attention",
-    body: "Transfers have been processing for over 24 hours.",
-    type: "warning",
-    priority: "high",
-    targetRole: "all",
-    read: false,
-    entityType: "stranded",
-    entityId: null,
-    link: null,
-    createdAt: ago(2 * HOUR),
-  },
   {
     id: uuid(),
     title: "Outbound transfers restricted automatically — CASE-2026-0007",

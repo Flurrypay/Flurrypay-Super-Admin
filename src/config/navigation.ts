@@ -4,7 +4,6 @@ import {
   ClipboardListIcon,
   GiftIcon,
   HeadsetIcon,
-  HourglassIcon,
   LandmarkIcon,
   LayoutDashboardIcon,
   type LucideIcon,
@@ -79,15 +78,6 @@ export const navigation: NavGroup[] = [
         access: { permission: "transactions.view" },
         shortcut: "t",
         description: "The unified ledger: trades, transfers, bills, deposits and withdrawals.",
-      },
-      {
-        id: "stranded",
-        label: "Stranded transfers",
-        href: "/operations/stranded",
-        icon: HourglassIcon,
-        access: { permission: "transactions.view" },
-        shortcut: "o",
-        description: "Customers debited for transfers that were neither delivered nor returned.",
       },
       {
         id: "reversals",
