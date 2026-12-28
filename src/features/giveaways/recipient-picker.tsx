@@ -27,11 +27,11 @@ export function RecipientPicker({
   const [rows, setRows] = useState<Entry[]>([]);
   const [error, setError] = useState("");
   const [reading, setReading] = useState(false);
-  const query = search.trim().replace(/^@/, "");
+  const query = search.trim().replace(/^@+/, "");
   useEffect(() => {
     const timer = setTimeout(() => {
       setTerm(query);
-    }, 350);
+    }, 300);
     return () => {
       clearTimeout(timer);
     };
@@ -40,6 +40,7 @@ export function RecipientPicker({
     queryKey: ["giveaway-recipients", term],
     queryFn: ({ signal }) => searchGiveawayRecipients(term, signal),
     enabled: term === query && term.length >= 2,
+    placeholderData: (previousData) => (query.length >= 2 ? previousData : undefined),
     gcTime: 0,
   });
   const identifiers = [...new Set(rows.flatMap((row) => Object.values(row)))];
@@ -94,10 +95,8 @@ export function RecipientPicker({
     }
   }
   const busy = disabled || reading;
-  const results =
-    term === query && !live.isFetching && !live.isError && query.length >= 2
-      ? (live.data ?? [])
-      : [];
+  const results = query.length >= 2 && !live.isError ? (live.data ?? []) : [];
+  const searching = term !== query || live.isFetching;
   function choose(user: GiveawayRecipient) {
     if (selected.has(user.userId) || selected.size >= 100) return;
     onSelect(new Map(selected).set(user.userId, user));
@@ -227,48 +226,61 @@ export function RecipientPicker({
         {query.length >= 2 && (
           <div className="border-t text-sm">
             {results.length ? (
-              <div
-                id="giveaway-options"
-                role="listbox"
-                aria-label="Eligible customers"
-                className="max-h-64 divide-y overflow-auto"
-              >
-                {results.map((user, i) => {
-                  const added = selected.has(user.userId);
-                  const exact = [user.email, user.userName].some(
-                    (value) => value?.toLowerCase() === query.toLowerCase(),
-                  );
-                  return (
-                    <button
-                      id={`giveaway-option-${i}`}
-                      type="button"
-                      role="option"
-                      aria-selected={added}
-                      tabIndex={-1}
-                      key={user.userId}
-                      disabled={added || selected.size >= 100}
-                      className={`flex w-full items-center gap-2 px-3 py-2 hover:bg-muted disabled:opacity-60 ${active === i ? "bg-muted" : ""}`}
-                      onClick={() => {
-                        choose(user);
-                      }}
-                    >
-                      <RecipientIdentity user={user} />
-                      {exact && (
-                        <span className="hidden rounded-full bg-primary/10 px-2 py-1 text-xs text-primary sm:inline">
-                          Exact match
+              <>
+                <div
+                  id="giveaway-options"
+                  role="listbox"
+                  aria-label="Eligible customers"
+                  className="max-h-64 divide-y overflow-auto"
+                >
+                  {results.map((user, i) => {
+                    const added = selected.has(user.userId);
+                    const exact = [user.email, user.userName].some(
+                      (value) => value?.toLowerCase() === query.toLowerCase(),
+                    );
+                    return (
+                      <button
+                        id={`giveaway-option-${i}`}
+                        type="button"
+                        role="option"
+                        aria-selected={added}
+                        tabIndex={-1}
+                        key={user.userId}
+                        disabled={added || selected.size >= 100}
+                        className={`flex w-full items-center gap-2 px-3 py-2 hover:bg-muted disabled:opacity-60 ${active === i ? "bg-muted" : ""}`}
+                        onClick={() => {
+                          choose(user);
+                        }}
+                      >
+                        <RecipientIdentity user={user} />
+                        {exact && (
+                          <span className="hidden rounded-full bg-primary/10 px-2 py-1 text-xs text-primary sm:inline">
+                            Exact match
+                          </span>
+                        )}
+                        <span className="flex items-center gap-1 text-xs font-medium text-primary">
+                          {added ? (
+                            <CheckIcon className="size-4" />
+                          ) : (
+                            <PlusIcon className="size-4" />
+                          )}
+                          {added ? "Selected" : "Add"}
                         </span>
-                      )}
-                      <span className="flex items-center gap-1 text-xs font-medium text-primary">
-                        {added ? <CheckIcon className="size-4" /> : <PlusIcon className="size-4" />}
-                        {added ? "Selected" : "Add"}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
+                      </button>
+                    );
+                  })}
+                </div>
+                {(searching || results.length >= 50) && (
+                  <p role="status" className="border-t px-3 py-1.5 text-xs text-muted-foreground">
+                    {searching
+                      ? "Updating matches…"
+                      : "Showing the top 50 matches. Keep typing to narrow down."}
+                  </p>
+                )}
+              </>
             ) : (
               <p role="status" className="p-3 text-muted-foreground">
-                {term !== query || live.isFetching
+                {searching
                   ? "Searching…"
                   : live.isError
                     ? "Search failed. Try again."
