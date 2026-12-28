@@ -42,6 +42,32 @@ interface Req {
 }
 type Handler = (req: Req, params: string[]) => Response | Promise<Response>;
 
+interface PreviewGiveawayRecipient {
+  id: string;
+  userId: string;
+  firstName: string;
+  lastName: string;
+  userName: string | null;
+  reference: string;
+  amountNaira: number;
+  status: "LOCKED" | "UNLOCKED";
+  createdAt: string;
+  unlockedAt: string | null;
+}
+
+interface PreviewGiveawayCampaign {
+  id: string;
+  idempotencyKey: string;
+  title: string;
+  amountPerUser: number;
+  totalAmount: number;
+  recipientCount: number;
+  createdAt: string;
+  recipients: PreviewGiveawayRecipient[];
+}
+
+const giveawayCampaigns: PreviewGiveawayCampaign[] = [];
+
 const DAY = 86_400_000;
 
 /** A request-body field as text ("" when absent or not a string). */
@@ -2024,6 +2050,122 @@ route("PATCH", `${fin}/leaderboards/creators/:userId`, (req, [userId]) => {
     message: "Creator designation updated",
     data: { userId: user.id, isCreator: user.isCreator, changed },
   });
+});
+
+/* ─── Super Admin giveaways ──────────────────────────────────────────────── */
+
+const giveawayBase = adminPaths.core;
+
+route("POST", `${giveawayBase}/giveaways/recipients/search`, (req) => {
+  const term = text(req.body.search).trim().toLowerCase();
+  if (term.length < 2 || term.length > 100) {
+    return json({ message: "Search must contain between 2 and 100 characters" }, 400);
+  }
+  const lockedUserIds = new Set(
+    giveawayCampaigns
+      .flatMap((campaign) => campaign.recipients)
+      .filter((recipient) => recipient.status === "LOCKED")
+      .map((recipient) => recipient.userId),
+  );
+  const data = users
+    .filter(
+      (user) =>
+        !user.isBlocked &&
+        !user.isSuspended &&
+        !lockedUserIds.has(user.id) &&
+        [user.firstName, user.lastName, user.userName, user.email].some((value) =>
+          value.toLowerCase().includes(term),
+        ),
+    )
+    .slice(0, 20)
+    .map(({ id, firstName, lastName, userName, email }) => ({
+      userId: id,
+      firstName,
+      lastName,
+      userName,
+      email,
+    }));
+  return json({ message: "Giveaway recipients retrieved", data });
+});
+
+route("GET", `${giveawayBase}/giveaways`, (req) => {
+  const limit = Math.min(50, Math.max(1, Number(req.query.get("limit") ?? 20) || 20));
+  const offset = Math.max(0, Number(req.query.get("offset") ?? 0) || 0);
+  return json({
+    message: "Giveaway history retrieved",
+    data: {
+      rows: giveawayCampaigns.slice(offset, offset + limit),
+      total: giveawayCampaigns.length,
+    },
+  });
+});
+
+route("POST", `${giveawayBase}/giveaways`, (req) => {
+  const recipientIds = Array.isArray(req.body.recipientIds)
+    ? req.body.recipientIds.filter((id): id is string => typeof id === "string")
+    : [];
+  const amountPerUser = Number(req.body.amountPerUser);
+  const title = text(req.body.title).trim();
+  const idempotencyKey = text(req.body.idempotencyKey).trim();
+  if (
+    recipientIds.length === 0 ||
+    recipientIds.length > 100 ||
+    new Set(recipientIds).size !== recipientIds.length ||
+    !Number.isFinite(amountPerUser) ||
+    amountPerUser <= 0 ||
+    amountPerUser > 100_000 ||
+    Math.abs(amountPerUser * 100 - Math.round(amountPerUser * 100)) > 1e-6 ||
+    !title ||
+    title.length > 200 ||
+    !/^[\w:-]{8,80}$/.test(idempotencyKey)
+  ) {
+    return json({ message: "Check the selected customers, amount and purpose." }, 400);
+  }
+  const existing = giveawayCampaigns.find((campaign) => campaign.idempotencyKey === idempotencyKey);
+  if (existing) return json({ message: "Giveaway credits issued (preview only)", data: existing });
+  const targets = recipientIds.map((id) => users.find((user) => user.id === id));
+  if (targets.some((user) => !user || user.isBlocked || user.isSuspended)) {
+    return json({ message: "A selected customer is no longer eligible." }, 409);
+  }
+
+  const createdAt = new Date().toISOString();
+  const campaign: PreviewGiveawayCampaign = {
+    id: crypto.randomUUID(),
+    idempotencyKey,
+    title,
+    amountPerUser,
+    totalAmount: amountPerUser * targets.length,
+    recipientCount: targets.length,
+    createdAt,
+    recipients: targets.map((user) => {
+      if (!user) throw new Error("Preview giveaway recipient disappeared during creation.");
+      user.walletBalance = (Number(user.walletBalance) + amountPerUser).toFixed(2);
+      return {
+        id: crypto.randomUUID(),
+        userId: user.id,
+        firstName: user.firstName,
+        lastName: user.lastName,
+        userName: user.userName,
+        reference: `FLP-GIVE-${crypto.randomUUID()}`,
+        amountNaira: amountPerUser,
+        status: "LOCKED",
+        createdAt,
+        unlockedAt: null,
+      };
+    }),
+  };
+  giveawayCampaigns.unshift(campaign);
+  audit(
+    "ADMIN_GIVEAWAY_ISSUED",
+    {
+      campaignId: campaign.id,
+      title,
+      recipientCount: campaign.recipientCount,
+      totalAmount: campaign.totalAmount,
+    },
+    { type: "giveaway", id: campaign.id },
+  );
+  return json({ message: "Giveaway credits issued (preview only)", data: campaign }, 201);
 });
 
 /**

@@ -159,10 +159,12 @@ export function TwoFactorField({
   value,
   onChange,
   id = "step-up-2fa",
+  disabled = false,
 }: {
   value: string;
   onChange: (value: string) => void;
   id?: string;
+  disabled?: boolean;
 }) {
   return (
     <Field
@@ -175,6 +177,7 @@ export function TwoFactorField({
         inputMode="numeric"
         autoComplete="one-time-code"
         maxLength={6}
+        disabled={disabled}
         className="max-w-40 font-mono tracking-widest"
         value={value}
         onChange={(event) => {

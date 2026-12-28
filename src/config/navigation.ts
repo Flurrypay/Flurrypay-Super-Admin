@@ -2,6 +2,7 @@ import {
   ArrowLeftRightIcon,
   BarChart3Icon,
   ClipboardListIcon,
+  GiftIcon,
   HeadsetIcon,
   HourglassIcon,
   LandmarkIcon,
@@ -169,6 +170,16 @@ export const navigation: NavGroup[] = [
         shortcut: "l",
         description:
           "Rank customers, designated creators and staff using tracked activity for a selected period.",
+      },
+      {
+        id: "giveaways",
+        label: "Giveaways",
+        href: "/giveaways",
+        icon: GiftIcon,
+        access: { superAdmin: true },
+        shortcut: "g",
+        description:
+          "Issue bulk customer rewards and track the crypto purchase-and-sale requirement before funds unlock.",
       },
     ],
   },
