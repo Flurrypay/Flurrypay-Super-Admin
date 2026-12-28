@@ -1,12 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
-import { UploadIcon } from "lucide-react";
-import { useEffect, useState } from "react";
+import { CheckIcon, PlusIcon, SearchIcon, UploadIcon, XIcon } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
 import { type GiveawayRecipient, searchGiveawayRecipients } from "./api";
+import { RecipientIdentity } from "./recipient-identity";
 import { type Entry, entry, parseCsv, verifyEntries } from "./recipients";
 
 export function RecipientPicker({
@@ -20,6 +20,8 @@ export function RecipientPicker({
   disabled: boolean;
   onPending: (pending: boolean) => void;
 }) {
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [active, setActive] = useState(-1);
   const [search, setSearch] = useState("");
   const [term, setTerm] = useState("");
   const [rows, setRows] = useState<Entry[]>([]);
@@ -50,6 +52,7 @@ export function RecipientPicker({
   const { additions, issues, duplicates } = verifyEntries(rows, batch.data ?? [], selected);
   const full = selected.size + additions.size > 100;
   function update(next: string, items: Entry[] = [], replace = false) {
+    setActive(-1);
     const combined = replace ? items : [...rows, ...items];
     onPending(Boolean(next.trim() || combined.length));
     if (
@@ -91,81 +94,194 @@ export function RecipientPicker({
     }
   }
   const busy = disabled || reading;
+  const results =
+    term === query && !live.isFetching && !live.isError && query.length >= 2
+      ? (live.data ?? [])
+      : [];
+  function choose(user: GiveawayRecipient) {
+    if (selected.has(user.userId) || selected.size >= 100) return;
+    onSelect(new Map(selected).set(user.userId, user));
+    update("");
+    inputRef.current?.focus();
+  }
   return (
-    <fieldset disabled={busy} className="grid min-w-0 gap-3">
-      <Label htmlFor="giveaway-search">Find customers</Label>
-      <div className="flex flex-wrap gap-2">
-        <Input
-          id="giveaway-search"
-          className="min-w-48 flex-1"
-          value={search}
-          placeholder="Search by name, email or @username"
-          maxLength={254}
-          onChange={(e) => {
-            split(e.target.value);
-          }}
-          onPaste={(e) => {
-            const text = e.clipboardData.getData("text");
-            if (!/[,\r\n]/.test(text)) return;
-            e.preventDefault();
-            const input = e.currentTarget;
-            split(
-              search.slice(0, input.selectionStart ?? 0) +
-                text +
-                search.slice(input.selectionEnd ?? search.length),
-              true,
-            );
-          }}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") {
-              e.preventDefault();
-              split(search, true);
-            }
-          }}
-        />
-        <Button
-          type="button"
-          variant="outline"
-          disabled={!search.trim()}
-          onClick={() => {
-            split(search, true);
-          }}
-        >
-          Verify
-        </Button>
+    <fieldset disabled={busy} className="grid min-w-0 gap-2">
+      <div className="flex items-center justify-between gap-2">
+        <Label htmlFor="giveaway-search">Find customers</Label>
+        <span className="text-xs text-muted-foreground tabular-nums">
+          {selected.size} of 100 selected
+        </span>
       </div>
-      <p className="text-sm text-muted-foreground">
-        Choose a suggestion or separate exact emails and usernames with commas. Press Enter to
-        verify the last entry.
-      </p>
-      {query.length >= 2 && (
-        <div aria-live="polite" className="max-h-60 overflow-auto rounded-md border p-2 text-sm">
-          {term !== query || live.isFetching
-            ? "Searching…"
-            : live.isError
-              ? "Search failed. Try again."
-              : live.data?.length
-                ? live.data.map((user) => (
+      <div className="rounded-lg border bg-background focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/15">
+        {rows.length > 0 && (
+          <div className="flex max-h-28 flex-wrap gap-1 overflow-auto px-3 pt-3">
+            {rows.map((row, i) => {
+              const label = [row.username && "@" + row.username, row.email]
+                .filter(Boolean)
+                .join(" · ");
+              return (
+                <button
+                  key={i}
+                  type="button"
+                  className="inline-flex items-center gap-1 rounded-md bg-muted px-2 py-1 text-xs hover:bg-destructive/10"
+                  aria-label={`Discard ${label}`}
+                  onClick={() => {
+                    update(
+                      search,
+                      rows.filter((_, index) => index !== i),
+                      true,
+                    );
+                  }}
+                >
+                  <span className="break-all">{label}</span>
+                  <XIcon aria-hidden className="size-3 shrink-0" />
+                </button>
+              );
+            })}
+          </div>
+        )}
+        <div className="flex items-center gap-2 p-2 pl-3">
+          <SearchIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+          <input
+            ref={inputRef}
+            id="giveaway-search"
+            className="min-w-0 flex-1 bg-transparent py-1.5 text-sm outline-none placeholder:text-muted-foreground"
+            value={search}
+            autoComplete="off"
+            spellCheck={false}
+            autoCapitalize="none"
+            role="combobox"
+            aria-autocomplete="list"
+            aria-expanded={results.length > 0}
+            aria-controls={results.length ? "giveaway-options" : undefined}
+            aria-activedescendant={results[active] ? `giveaway-option-${active}` : undefined}
+            placeholder={rows.length ? "Add another customer…" : "Name, email or @username"}
+            maxLength={254}
+            onChange={(e) => {
+              split(e.target.value);
+            }}
+            onPaste={(e) => {
+              const text = e.clipboardData.getData("text");
+              if (!/[,\r\n]/.test(text)) return;
+              e.preventDefault();
+              const input = e.currentTarget;
+              split(
+                search.slice(0, input.selectionStart ?? 0) +
+                  text +
+                  search.slice(input.selectionEnd ?? search.length),
+                true,
+              );
+            }}
+            onKeyDown={(e) => {
+              if (e.nativeEvent.isComposing) return;
+              if (e.key === "Escape") {
+                update("");
+                return;
+              }
+              if (results.length && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
+                e.preventDefault();
+                const index =
+                  e.key === "ArrowDown"
+                    ? (active + 1) % results.length
+                    : active <= 0
+                      ? results.length - 1
+                      : active - 1;
+                setActive(index);
+                document
+                  .getElementById(`giveaway-option-${index}`)
+                  ?.scrollIntoView({ block: "nearest" });
+              }
+              if (e.key === "Enter") {
+                e.preventDefault();
+                const user = results[active];
+                if (user) choose(user);
+                else split(search, true);
+              }
+            }}
+          />
+          {search && (
+            <button
+              type="button"
+              aria-label="Clear search"
+              onClick={() => {
+                update("");
+                inputRef.current?.focus();
+              }}
+            >
+              <XIcon className="size-4 text-muted-foreground" />
+            </button>
+          )}
+          <Button
+            type="button"
+            size="sm"
+            variant="secondary"
+            disabled={!search.trim()}
+            onClick={() => {
+              split(search, true);
+              inputRef.current?.focus();
+            }}
+          >
+            Verify
+          </Button>
+        </div>
+        {query.length >= 2 && (
+          <div className="border-t text-sm">
+            {results.length ? (
+              <div
+                id="giveaway-options"
+                role="listbox"
+                aria-label="Eligible customers"
+                className="max-h-64 divide-y overflow-auto"
+              >
+                {results.map((user, i) => {
+                  const added = selected.has(user.userId);
+                  const exact = [user.email, user.userName].some(
+                    (value) => value?.toLowerCase() === query.toLowerCase(),
+                  );
+                  return (
                     <button
+                      id={`giveaway-option-${i}`}
                       type="button"
+                      role="option"
+                      aria-selected={added}
+                      tabIndex={-1}
                       key={user.userId}
-                      disabled={selected.has(user.userId) || selected.size >= 100}
-                      className="flex w-full flex-wrap items-center justify-between gap-2 rounded-md p-2 text-left hover:bg-muted disabled:opacity-60"
+                      disabled={added || selected.size >= 100}
+                      className={`flex w-full items-center gap-2 px-3 py-2 hover:bg-muted disabled:opacity-60 ${active === i ? "bg-muted" : ""}`}
                       onClick={() => {
-                        onSelect(new Map(selected).set(user.userId, user));
-                        update("");
+                        choose(user);
                       }}
                     >
-                      <span>
-                        {user.firstName} {user.lastName} {user.userName && `@${user.userName}`} ·{" "}
-                        {user.email}
+                      <RecipientIdentity user={user} />
+                      {exact && (
+                        <span className="hidden rounded-full bg-primary/10 px-2 py-1 text-xs text-primary sm:inline">
+                          Exact match
+                        </span>
+                      )}
+                      <span className="flex items-center gap-1 text-xs font-medium text-primary">
+                        {added ? <CheckIcon className="size-4" /> : <PlusIcon className="size-4" />}
+                        {added ? "Selected" : "Add"}
                       </span>
-                      <span>{selected.has(user.userId) ? "Selected" : "Add"}</span>
                     </button>
-                  ))
-                : "No eligible customers found."}
-        </div>
-      )}
+                  );
+                })}
+              </div>
+            ) : (
+              <p role="status" className="p-3 text-muted-foreground">
+                {term !== query || live.isFetching
+                  ? "Searching…"
+                  : live.isError
+                    ? "Search failed. Try again."
+                    : "No eligible customers found."}
+              </p>
+            )}
+          </div>
+        )}
+      </div>
+      <p className="text-xs text-muted-foreground">
+        Choose a match or paste emails and usernames separated by commas. Enter verifies an email or
+        username.
+      </p>
       <label
         className="flex cursor-pointer flex-wrap items-center gap-3 rounded-lg border border-dashed bg-muted/20 p-4 text-sm focus-within:ring-2 focus-within:ring-ring hover:bg-muted"
         onDragOver={(e) => {
@@ -216,9 +332,8 @@ export function RecipientPicker({
               {full && <p role="alert">Remove customers to stay within 100 per campaign.</p>}
               <ul className="max-h-44 overflow-auto">
                 {[...additions.values()].map((user) => (
-                  <li key={user.userId}>
-                    {user.firstName} {user.lastName} {user.userName && `@${user.userName}`} ·{" "}
-                    {user.email}
+                  <li key={user.userId} className="py-2">
+                    <RecipientIdentity user={user} />
                   </li>
                 ))}
               </ul>

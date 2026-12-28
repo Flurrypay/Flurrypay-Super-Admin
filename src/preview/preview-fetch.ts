@@ -2020,7 +2020,7 @@ route("PATCH", `${fin}/leaderboards/creators/:userId`, (req, [userId]) => {
 const giveawayBase = adminPaths.core;
 
 route("POST", `${giveawayBase}/giveaways/recipients/search`, (req) => {
-  const term = text(req.body.search).trim().toLowerCase();
+  const term = text(req.body.search).trim().replace(/^@/, "").replace(/\s+/g, " ").toLowerCase();
   const exact = Array.isArray(req.body.identifiers) ? new Set(req.body.identifiers) : null;
   if (!exact && (term.length < 2 || term.length > 254)) {
     return json({ message: "Search must contain between 2 and 254 characters" }, 400);
@@ -2031,6 +2031,15 @@ route("POST", `${giveawayBase}/giveaways/recipients/search`, (req) => {
       .filter((recipient) => recipient.status === "LOCKED")
       .map((recipient) => recipient.userId),
   );
+  function rank(user: (typeof users)[number]) {
+    const ids = [user.email, user.userName].map((value) => value.toLowerCase());
+    const names = [user.firstName + " " + user.lastName, user.lastName + " " + user.firstName].map(
+      (value) => value.toLowerCase(),
+    );
+    if (ids.includes(term)) return 0;
+    if (names.includes(term)) return 1;
+    return ids.some((value) => value.startsWith(term)) ? 2 : 3;
+  }
   const data = users
     .filter(
       (user) =>
@@ -2039,10 +2048,14 @@ route("POST", `${giveawayBase}/giveaways/recipients/search`, (req) => {
         !lockedUserIds.has(user.id) &&
         (exact
           ? [user.userName, user.email].some((value) => exact.has(value.toLowerCase()))
-          : [user.firstName, user.lastName, user.userName, user.email].some((value) =>
-              value.toLowerCase().includes(term),
-            )),
+          : [
+              user.firstName + " " + user.lastName,
+              user.lastName + " " + user.firstName,
+              user.userName,
+              user.email,
+            ].some((value) => value.toLowerCase().includes(term))),
     )
+    .sort((a, b) => rank(a) - rank(b))
     .slice(0, exact ? undefined : 20)
     .map(({ id, firstName, lastName, userName, email }) => ({
       userId: id,

@@ -102,6 +102,32 @@ describe("giveaway recipients", () => {
     });
     expect(input).toHaveValue("obi@ex");
   });
+  it("shows the exact identity and selects only the highlighted customer", async () => {
+    renderAs("admin");
+    const input = screen.getByRole("combobox", { name: "Find customers" });
+    fireEvent.change(input, { target: { value: "@ADA" } });
+    const choice = await screen.findByRole("option", { name: /Ada Okafor/ });
+    expect(choice).toHaveTextContent("Exact match");
+    expect(choice).toHaveTextContent("ada@example.com");
+    expect(choice).toHaveTextContent("@ada");
+    Object.defineProperty(choice, "scrollIntoView", { value: vi.fn() });
+    fireEvent.keyDown(input, { key: "ArrowDown" });
+    expect(input).toHaveAttribute("aria-activedescendant", choice.id);
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(screen.getByRole("button", { name: /Remove Ada Okafor/ })).toBeVisible();
+    expect(input).toHaveValue("");
+    expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+  });
+
+  it("lets an admin remove a pending entry without losing other matches", async () => {
+    renderAs("admin");
+    fireEvent.change(screen.getByLabelText("Find customers"), {
+      target: { value: "ada,missing," },
+    });
+    expect(await screen.findByText(/1 verified · 0 duplicates · 1 unresolved/)).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Discard @missing" }));
+    expect(await screen.findByText(/1 verified · 0 duplicates · 0 unresolved/)).toBeVisible();
+  });
   it("verifies the final pasted item and deduplicates by customer ID", async () => {
     renderAs("admin");
     fireEvent.paste(screen.getByLabelText("Find customers"), {

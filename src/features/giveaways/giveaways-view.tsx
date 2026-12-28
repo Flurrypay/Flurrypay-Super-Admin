@@ -18,6 +18,7 @@ import { AppError } from "@/lib/api/errors";
 
 import type { GiveawayCampaignRecipient, GiveawayRecipient } from "./api";
 import { createGiveawayCampaign, fetchGiveawayHistory } from "./api";
+import { RecipientIdentity } from "./recipient-identity";
 import { RecipientPicker } from "./recipient-picker";
 
 const HISTORY_PAGE_SIZE = 10;
@@ -183,21 +184,15 @@ export function GiveawaysView() {
                     Clear selection
                   </Button>
                 </div>
-                <ul className="flex flex-wrap gap-2">
+                <ul className="grid max-h-72 divide-y overflow-auto rounded-lg border">
                   {[...selected.values()].map((recipient) => (
-                    <li
-                      key={recipient.userId}
-                      className="flex items-center gap-1 rounded-full border bg-muted/40 py-1 pr-1 pl-3 text-xs"
-                    >
-                      <span className="break-all">
-                        {fullName(recipient)} {recipient.userName && `@${recipient.userName}`} ·{" "}
-                        {recipient.email}
-                      </span>
+                    <li key={recipient.userId} className="flex items-center gap-3 px-3 py-2">
+                      <RecipientIdentity user={recipient} />
                       <button
                         type="button"
                         className="rounded-full p-1 hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
                         disabled={retryRequired || create.isPending}
-                        aria-label={`Remove ${fullName(recipient)}`}
+                        aria-label={`Remove ${fullName(recipient)} (${recipient.email})`}
                         onClick={() => {
                           toggleRecipient(recipient);
                         }}
