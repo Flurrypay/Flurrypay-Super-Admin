@@ -59,7 +59,7 @@ export function formatAmount(
       style: "currency",
       currency: code,
       currencyDisplay: "narrowSymbol",
-      minimumFractionDigits: 2,
+      minimumFractionDigits: code === "NGN" ? 0 : 2,
       maximumFractionDigits: MAX_FRACTION_DIGITS,
       signDisplay,
     }).format(decimal);

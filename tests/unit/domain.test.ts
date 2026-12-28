@@ -5,8 +5,9 @@ import { accountStates } from "@/features/users/account-state";
 import { formatAmount, toDecimalString } from "@/lib/format";
 
 describe("formatAmount", () => {
-  it("formats naira without hiding stored precision", () => {
-    expect(formatAmount("1500.5", "NGN", { locale: "en-NG" })).toBe("₦1,500.50");
+  it("omits redundant kobo while preserving meaningful naira precision", () => {
+    expect(formatAmount("1500.00", "NGN", { locale: "en-NG" })).toBe("₦1,500");
+    expect(formatAmount("1500.5", "NGN", { locale: "en-NG" })).toBe("₦1,500.5");
     expect(formatAmount("0.12345678", "NGN", { locale: "en-NG" })).toBe("₦0.12345678");
   });
 
