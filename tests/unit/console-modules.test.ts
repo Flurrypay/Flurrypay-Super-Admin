@@ -48,9 +48,10 @@ describe("administrator invitations", () => {
 
 describe("access rules", () => {
   it("grants anyPermission when one of the permissions is held", () => {
-    const rule = { anyPermission: ["transactions.view", "users.view"] } as const;
-    expect(canAccess({ role: "admin", permissions: ["users.view"] }, rule)).toBe(true);
-    expect(canAccess({ role: "admin", permissions: ["kyc.review"] }, rule)).toBe(false);
+    const rule = { anyPermission: ["auditLogs.view", "referrals.view"] } as const;
+    expect(canAccess({ role: "executive", permissions: ["referrals.view"] }, rule)).toBe(true);
+    expect(canAccess({ role: "executive", permissions: ["kyc.review"] }, rule)).toBe(false);
+    expect(canAccess({ role: "admin", permissions: [] }, rule)).toBe(true);
     expect(canAccess({ role: "superAdmin", permissions: [] }, rule)).toBe(true);
   });
 });
