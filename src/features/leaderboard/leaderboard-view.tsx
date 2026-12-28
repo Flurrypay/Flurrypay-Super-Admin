@@ -10,6 +10,8 @@ import {
   UserPlusIcon,
   UserRoundXIcon,
 } from "lucide-react";
+import type { Route } from "next";
+import Link from "next/link";
 import { parseAsStringLiteral, useQueryStates } from "nuqs";
 import type { ReactNode } from "react";
 import { useMemo, useState } from "react";
@@ -72,12 +74,36 @@ const SORT_KEYS = [
   "volumeNgn",
   "transactionCount",
   "referralCount",
+  "totalReferredCount",
+  "referralEarnedNgn",
+  "referralCreditedNgn",
+  "referralPendingNgn",
   "activeReferredCustomers",
   "kycDecisions",
   "approvedCount",
   "rejectedCount",
   "supportReplies",
 ] as const;
+
+const CUSTOMER_SORT_KEYS = new Set([
+  "volumeNgn",
+  "transactionCount",
+  "totalReferredCount",
+  "referralEarnedNgn",
+  "referralCreditedNgn",
+  "referralPendingNgn",
+]);
+
+const CREATOR_SORT_KEYS = new Set([
+  "volumeNgn",
+  "referralCount",
+  "totalReferredCount",
+  "activeReferredCustomers",
+  "transactionCount",
+  "referralEarnedNgn",
+  "referralCreditedNgn",
+  "referralPendingNgn",
+]);
 
 const TAB_LABELS: Record<LeaderboardTab, string> = {
   all: "All",
@@ -95,12 +121,23 @@ function displayName(row: {
   return name || row.userName || "Unnamed account";
 }
 
-function userCell(row: { firstName: string; lastName: string; userName: string | null }) {
-  return (
+function userCell(row: {
+  userId?: string;
+  firstName: string;
+  lastName: string;
+  userName: string | null;
+}) {
+  const content = (
     <span className="grid leading-tight">
-      <span className="font-medium">{displayName(row)}</span>
+      <span className="font-medium group-hover:underline">{displayName(row)}</span>
       {row.userName && <span className="text-xs text-muted-foreground">@{row.userName}</span>}
     </span>
+  );
+  if (!row.userId) return content;
+  return (
+    <Link href={`/users/${row.userId}?tab=referrals` as Route} className="group inline-grid">
+      {content}
+    </Link>
   );
 }
 
@@ -136,6 +173,40 @@ function CustomerColumns(): DataColumn<CustomerLeaderboardRow>[] {
       align: "right",
       cell: (row) => <span className="tabular-nums">{row.transactionCount.toLocaleString()}</span>,
     },
+    {
+      id: "totalReferredCount",
+      header: "Referred",
+      description: "Total non-deleted users this customer has referred on the platform.",
+      sortKey: "totalReferredCount",
+      align: "right",
+      cell: (row) => (
+        <span className="tabular-nums">{row.totalReferredCount.toLocaleString()}</span>
+      ),
+    },
+    {
+      id: "referralEarnedNgn",
+      header: "Total earned",
+      description: "Total referral earnings (credited rewards plus pending signup bonuses).",
+      sortKey: "referralEarnedNgn",
+      align: "right",
+      cell: (row) => <Amount value={row.referralEarnedNgn} currency="NGN" />,
+    },
+    {
+      id: "referralCreditedNgn",
+      header: "Credited",
+      description: "Referral rewards already credited to this customer's wallet.",
+      sortKey: "referralCreditedNgn",
+      align: "right",
+      cell: (row) => <Amount value={row.referralCreditedNgn} currency="NGN" />,
+    },
+    {
+      id: "referralPendingNgn",
+      header: "Pending",
+      description: "Pending referral signup bonuses waiting to be credited (₦3,000 each).",
+      sortKey: "referralPendingNgn",
+      align: "right",
+      cell: (row) => <Amount value={row.referralPendingNgn} currency="NGN" />,
+    },
   ];
 }
 
@@ -147,14 +218,24 @@ function CreatorColumns(
     { id: "creator", header: "Creator", required: true, cell: userCell },
     {
       id: "referralCount",
-      header: "Referred customers",
+      header: "Referred (period)",
       sortKey: "referralCount",
       align: "right",
       cell: (row) => <span className="tabular-nums">{row.referralCount.toLocaleString()}</span>,
     },
     {
+      id: "totalReferredCount",
+      header: "Total referred",
+      description: "Total non-deleted users referred on the platform across all time.",
+      sortKey: "totalReferredCount",
+      align: "right",
+      cell: (row) => (
+        <span className="tabular-nums">{row.totalReferredCount.toLocaleString()}</span>
+      ),
+    },
+    {
       id: "activeReferredCustomers",
-      header: "Active referred customers",
+      header: "Active referred",
       description: "Referred customers with at least one successful transaction in this period.",
       sortKey: "activeReferredCustomers",
       align: "right",
@@ -175,6 +256,30 @@ function CreatorColumns(
       sortKey: "volumeNgn",
       align: "right",
       cell: (row) => <Amount value={row.volumeNgn} currency="NGN" />,
+    },
+    {
+      id: "referralEarnedNgn",
+      header: "Total earned",
+      description: "Total referral earnings (credited rewards plus pending signup bonuses).",
+      sortKey: "referralEarnedNgn",
+      align: "right",
+      cell: (row) => <Amount value={row.referralEarnedNgn} currency="NGN" />,
+    },
+    {
+      id: "referralCreditedNgn",
+      header: "Credited",
+      description: "Referral rewards already credited to this creator's wallet.",
+      sortKey: "referralCreditedNgn",
+      align: "right",
+      cell: (row) => <Amount value={row.referralCreditedNgn} currency="NGN" />,
+    },
+    {
+      id: "referralPendingNgn",
+      header: "Pending",
+      description: "Pending referral signup bonuses waiting to be credited (₦3,000 each).",
+      sortKey: "referralPendingNgn",
+      align: "right",
+      cell: (row) => <Amount value={row.referralPendingNgn} currency="NGN" />,
     },
   ];
   if (onRemove) {
@@ -258,7 +363,8 @@ function CustomerPanel({
   period: LeaderboardPeriod;
   table: ReturnType<typeof useLeaderboardTableState>;
 }) {
-  const sortBy = table.sort?.key === "transactionCount" ? "transactionCount" : "volumeNgn";
+  const sortBy =
+    table.sort?.key && CUSTOMER_SORT_KEYS.has(table.sort.key) ? table.sort.key : "volumeNgn";
   const result = useQuery({
     queryKey: [
       "leaderboard",
@@ -322,11 +428,7 @@ function CreatorPanel({
   const queryClient = useQueryClient();
   const [candidateSearch, setCandidateSearch] = useState("");
   const sortBy =
-    table.sort?.key === "referralCount" ||
-    table.sort?.key === "activeReferredCustomers" ||
-    table.sort?.key === "transactionCount"
-      ? table.sort.key
-      : "volumeNgn";
+    table.sort?.key && CREATOR_SORT_KEYS.has(table.sort.key) ? table.sort.key : "volumeNgn";
   const result = useQuery({
     queryKey: [
       "leaderboard",
@@ -704,24 +806,26 @@ function AllOverview({ period }: { period: LeaderboardPeriod }) {
       )}
       <div className="grid gap-3 xl:grid-cols-3">
         <OverviewSection
-          title="Top customers · successful Naira-equivalent volume"
+          title="Top customers · volume & referrals"
           rows={overview?.customers.rows ?? []}
           getId={(row) => row.userId}
           name={displayName}
           details={(row) => (
             <>
-              <Amount value={row.volumeNgn} currency="NGN" /> · {row.transactionCount} tx
+              <Amount value={row.volumeNgn} currency="NGN" /> · {row.totalReferredCount} ref ·{" "}
+              <Amount value={row.referralEarnedNgn} currency="NGN" /> earned
             </>
           )}
         />
         <OverviewSection
-          title="Top creators · attributed volume"
+          title="Top creators · volume & referrals"
           rows={overview?.creators.rows ?? []}
           getId={(row) => row.userId}
           name={displayName}
           details={(row) => (
             <>
-              <Amount value={row.volumeNgn} currency="NGN" /> · {row.referralCount} referrals
+              <Amount value={row.volumeNgn} currency="NGN" /> · {row.totalReferredCount} ref ·{" "}
+              <Amount value={row.referralEarnedNgn} currency="NGN" /> earned
             </>
           )}
         />

@@ -26,6 +26,11 @@ const customerRowSchema = z.object({
   userName: nullableString,
   volumeNgn: decimal,
   transactionCount: z.coerce.number().catch(0),
+  totalReferredCount: z.coerce.number().catch(0),
+  activeReferralsCount: z.coerce.number().catch(0),
+  referralEarnedNgn: decimal.catch("0"),
+  referralCreditedNgn: decimal.catch("0"),
+  referralPendingNgn: decimal.catch("0"),
 });
 export type CustomerLeaderboardRow = z.output<typeof customerRowSchema>;
 
@@ -35,9 +40,13 @@ const creatorRowSchema = z.object({
   lastName: z.string(),
   userName: nullableString,
   referralCount: z.coerce.number().catch(0),
+  totalReferredCount: z.coerce.number().catch(0),
   activeReferredCustomers: z.coerce.number().catch(0),
   transactionCount: z.coerce.number().catch(0),
   volumeNgn: decimal,
+  referralEarnedNgn: decimal.catch("0"),
+  referralCreditedNgn: decimal.catch("0"),
+  referralPendingNgn: decimal.catch("0"),
 });
 export type CreatorLeaderboardRow = z.output<typeof creatorRowSchema>;
 
