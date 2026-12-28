@@ -199,6 +199,25 @@ export function UserActivity({ userId }: { userId: string }) {
                       </div>
                     ),
                 )}
+                {(
+                  [
+                    ["requestSnapshot", "Sanitized request payload"],
+                    ["responseSnapshot", "Sanitized response body"],
+                  ] as const
+                ).map(([field, label]) => {
+                  const snapshot = log.metadata?.[field];
+                  if (snapshot === undefined) return null;
+                  return (
+                    <div key={field} className="col-span-full min-w-0">
+                      <dt className="text-xs text-muted-foreground">{label}</dt>
+                      <dd className="mt-1">
+                        <pre className="max-h-80 overflow-auto rounded-md bg-muted p-3 font-mono text-xs break-words whitespace-pre-wrap">
+                          {JSON.stringify(snapshot, null, 2)}
+                        </pre>
+                      </dd>
+                    </div>
+                  );
+                })}
               </dl>
             </details>
           </li>
