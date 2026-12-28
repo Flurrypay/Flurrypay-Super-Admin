@@ -10,10 +10,10 @@ test.describe("treasury", () => {
     // Total naira float, crypto reserves, liability and coverage — the four numbers
     // that together answer "can we meet withdrawals today?".
     await expect(page.getByText("₦51,370,300.55").first()).toBeVisible();
-    await expect(page.getByText("₦1,200,000.00").first()).toBeVisible();
+    await expect(page.getByText(/₦1,200,000(?![.,0-9])/).first()).toBeVisible();
     await expect(page.getByText("₦50,170,300.55").first()).toBeVisible();
     // The reserves total is summed from the priced wallets only.
-    await expect(page.getByText("₦285,696,682.00").first()).toBeVisible();
+    await expect(page.getByText(/₦285,696,682(?![.,0-9])/).first()).toBeVisible();
   });
 
   test("a fiat account's top-up shows where to actually send the money", async ({ page }) => {
@@ -115,7 +115,7 @@ test.describe("treasury", () => {
     const dialog = page.getByRole("dialog");
 
     // The budget is on screen before the amount field, not discovered by refusal.
-    await expect(dialog.getByText("₦3,750,000.00")).toBeVisible();
+    await expect(dialog.getByText(/₦3,750,000(?![.,0-9])/)).toBeVisible();
 
     await dialog.getByLabel("Amount (USDT)").fill("25");
     await dialog.getByLabel("Send to").fill("TExternalAddressThatIsLongEnough");
@@ -153,7 +153,7 @@ test.describe("treasury", () => {
     const table = page.getByRole("table", { name: "Treasury movements" });
     await expect(table.getByText("Profit collection")).toBeVisible();
     await expect(table.getByText("Withdrawal")).toBeVisible();
-    await expect(table.getByText("₦1,500,000.00")).toBeVisible();
+    await expect(table.getByText(/₦1,500,000(?![.,0-9])/)).toBeVisible();
   });
 });
 
@@ -164,8 +164,8 @@ test.describe("balance before and after", () => {
 
     const table = page.getByRole("table", { name: "Transactions" });
     // Before and after together: either alone answers nothing.
-    await expect(table.getByText("₦200,000.00")).toBeVisible();
-    await expect(table.getByText("₦49,874.50")).toBeVisible();
+    await expect(table.getByText(/₦200,000(?![.,0-9])/)).toBeVisible();
+    await expect(table.getByText(/₦49,874\.5(?![0-9])/)).toBeVisible();
   });
 
   test("the drawer breaks the movement into its separate ledger entries", async ({ page }) => {
@@ -181,7 +181,7 @@ test.describe("balance before and after", () => {
     // which is why a single before/after pair is not enough.
     await expect(ledger.getByText("TRANSFER_FEE")).toBeVisible();
     await expect(drawer.getByText(/2 movements under this reference/)).toBeVisible();
-    await expect(drawer.getByText("-₦150,125.50")).toBeVisible();
+    await expect(drawer.getByText(/-₦150,125\.5(?![0-9])/)).toBeVisible();
   });
 
   test("a transaction that never touched the naira wallet says so, rather than showing zero", async ({

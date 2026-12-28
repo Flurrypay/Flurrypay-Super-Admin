@@ -33,7 +33,8 @@ test.describe("console with a mocked API", () => {
 
     const nav = page.getByRole("navigation", { name: "Main" });
     await expect(nav.getByRole("link", { name: "Users" })).toBeVisible();
-    await expect(nav.getByRole("link", { name: "Transactions" })).toHaveCount(0);
+    await expect(nav.getByRole("link", { name: "Transactions" })).toBeVisible();
+    await expect(nav.getByRole("link", { name: "Treasury" })).toHaveCount(0);
     await expect(nav.getByRole("link", { name: "Administrators" })).toHaveCount(0);
 
     await page.goto("/administrators");
@@ -47,7 +48,7 @@ test.describe("console with a mocked API", () => {
     await signIn(page, SUPER_ADMIN, "/transactions");
 
     const table = page.getByRole("table", { name: "Transactions" });
-    await expect(table.getByText("₦150,075.50")).toBeVisible();
+    await expect(table.getByText(/₦150,075\.5(?![0-9])/)).toBeVisible();
     await expect(table.getByText("0.00012345 BTC")).toBeVisible();
 
     await page.getByRole("combobox", { name: "Status" }).click();

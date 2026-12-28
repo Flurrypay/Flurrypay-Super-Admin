@@ -24,7 +24,7 @@ export interface TestAdmin {
 export const SUPER_ADMIN: TestAdmin = { id: "adm-super-0001", role: "superAdmin", permissions: [] };
 export const SUPPORT_STAFF: TestAdmin = {
   id: "adm-staff-0002",
-  role: "admin",
+  role: "executive",
   permissions: ["users.view"],
 };
 
