@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 
-import { type GiveawayRecipient, searchGiveawayRecipients } from "./api";
+import { type GiveawayRecipient, lookupGiveawayRecipients, searchGiveawayRecipients } from "./api";
 import { RecipientIdentity } from "./recipient-identity";
 import { type Entry, entry, parseCsv, verifyEntries } from "./recipients";
 
@@ -38,7 +38,7 @@ export function RecipientPicker({
   }, [query]);
   const live = useQuery({
     queryKey: ["giveaway-recipients", term],
-    queryFn: ({ signal }) => searchGiveawayRecipients(term, signal),
+    queryFn: ({ signal }) => lookupGiveawayRecipients(term, signal),
     enabled: term === query && term.length >= 2,
     placeholderData: (previousData) => (query.length >= 2 ? previousData : undefined),
     gcTime: 0,
@@ -95,7 +95,8 @@ export function RecipientPicker({
     }
   }
   const busy = disabled || reading;
-  const results = query.length >= 2 && !live.isError ? (live.data ?? []) : [];
+  const results = query.length >= 2 && !live.isError ? (live.data?.data ?? []) : [];
+  const ineligible = query.length >= 2 && !live.isError ? (live.data?.ineligible ?? []) : [];
   const searching = term !== query || live.isFetching;
   function choose(user: GiveawayRecipient) {
     if (selected.has(user.userId) || selected.size >= 100) return;
@@ -279,13 +280,33 @@ export function RecipientPicker({
                 )}
               </>
             ) : (
-              <p role="status" className="p-3 text-muted-foreground">
-                {searching
-                  ? "Searching…"
-                  : live.isError
-                    ? "Search failed. Try again."
-                    : "No eligible customers found."}
-              </p>
+              <div role="status" className="grid gap-2 p-3 text-muted-foreground">
+                <p>
+                  {searching
+                    ? "Searching…"
+                    : live.isError
+                      ? "Search failed. Try again."
+                      : "No eligible customers found."}
+                </p>
+                {!searching && !live.isError && ineligible.length > 0 && (
+                  <ul className="grid gap-1.5 border-t pt-2 text-xs">
+                    <li className="font-medium text-foreground">
+                      Matching account(s) exist, but are not eligible for a giveaway:
+                    </li>
+                    {ineligible.map((user) => (
+                      <li
+                        key={user.userId}
+                        className="flex flex-wrap items-center justify-between gap-2 rounded bg-muted/50 px-2.5 py-1.5"
+                      >
+                        <RecipientIdentity user={user} />
+                        <span className="font-medium text-destructive">
+                          {user.reasons.join(" · ") || "Ineligible"}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
             )}
           </div>
         )}

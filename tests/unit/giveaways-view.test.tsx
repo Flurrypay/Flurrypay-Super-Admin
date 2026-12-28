@@ -8,6 +8,7 @@ const adminState = vi.hoisted(() => ({ current: { role: "admin", permissions: []
 const giveawayApi = vi.hoisted(() => ({
   createGiveawayCampaign: vi.fn(),
   fetchGiveawayHistory: vi.fn(),
+  lookupGiveawayRecipients: vi.fn(),
   searchGiveawayRecipients: vi.fn(),
 }));
 
@@ -85,6 +86,7 @@ describe("giveaway recipients", () => {
     vi.clearAllMocks();
     giveawayApi.fetchGiveawayHistory.mockResolvedValue({ rows: [], total: 0 });
     giveawayApi.searchGiveawayRecipients.mockResolvedValue([ada, obi]);
+    giveawayApi.lookupGiveawayRecipients.mockResolvedValue({ data: [ada, obi], ineligible: [] });
   });
   it("debounces the current search and verifies earlier entries independently", async () => {
     renderAs("admin");
@@ -95,7 +97,7 @@ describe("giveaway recipients", () => {
     expect(await screen.findByText(/1 verified · 0 duplicates/)).toBeVisible();
     expect(giveawayApi.searchGiveawayRecipients).toHaveBeenCalledTimes(1);
     await waitFor(() => {
-      expect(giveawayApi.searchGiveawayRecipients).toHaveBeenCalledWith(
+      expect(giveawayApi.lookupGiveawayRecipients).toHaveBeenCalledWith(
         "obi@ex",
         expect.anything(),
       );
@@ -154,5 +156,31 @@ describe("giveaway recipients", () => {
     });
     expect(await screen.findByText(/1 verified · 0 duplicates · 1 unresolved/)).toBeVisible();
     expect(screen.getByRole("alert")).toHaveTextContent("ada@example.com / obi");
+  });
+
+  it("explains when a matching account exists but is ineligible for a giveaway", async () => {
+    giveawayApi.lookupGiveawayRecipients.mockResolvedValue({
+      data: [],
+      ineligible: [
+        {
+          userId: "9",
+          firstName: "Sam",
+          lastName: "Lus",
+          userName: "samlus",
+          email: "samlus@example.com",
+          reasons: ["Has active locked giveaway"],
+        },
+      ],
+    });
+    renderAs("admin");
+    fireEvent.change(screen.getByRole("combobox", { name: "Find customers" }), {
+      target: { value: "saml" },
+    });
+    expect(await screen.findByText("No eligible customers found.")).toBeVisible();
+    expect(
+      screen.getByText("Matching account(s) exist, but are not eligible for a giveaway:"),
+    ).toBeVisible();
+    expect(screen.getByText("@samlus")).toBeVisible();
+    expect(screen.getByText("Has active locked giveaway")).toBeVisible();
   });
 });

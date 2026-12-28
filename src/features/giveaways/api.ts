@@ -39,6 +39,11 @@ const campaignSchema = z.object({
 });
 export type GiveawayCampaign = z.output<typeof campaignSchema>;
 
+const ineligibleRecipientSchema = recipientSchema.extend({
+  reasons: z.array(z.string()).catch([]),
+});
+export type IneligibleGiveawayRecipient = z.output<typeof ineligibleRecipientSchema>;
+
 export function searchGiveawayRecipients(search: string | string[], signal?: AbortSignal) {
   return adminApi.post(
     `${base}/recipients/search`,
@@ -47,6 +52,23 @@ export function searchGiveawayRecipients(search: string | string[], signal?: Abo
       schema: z
         .object({ message: z.string(), data: z.array(recipientSchema) })
         .transform(({ data }) => data),
+      signal,
+    },
+  );
+}
+
+export function lookupGiveawayRecipients(search: string, signal?: AbortSignal) {
+  return adminApi.post(
+    `${base}/recipients/search`,
+    { search },
+    {
+      schema: z
+        .object({
+          message: z.string(),
+          data: z.array(recipientSchema),
+          ineligible: z.array(ineligibleRecipientSchema).optional().catch([]),
+        })
+        .transform(({ data, ineligible }) => ({ data, ineligible: ineligible ?? [] })),
       signal,
     },
   );
