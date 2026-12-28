@@ -59,6 +59,26 @@ export function parseCsv(text: string): Entry[] {
   });
 }
 
+export function entryKey(row: Entry): string {
+  return `${row.username ?? ""}|${row.email ?? ""}`;
+}
+
+export function dedupeEntries(rows: Entry[]): { unique: Entry[]; removedCount: number } {
+  const seen = new Set<string>();
+  const unique: Entry[] = [];
+  let removedCount = 0;
+  for (const row of rows) {
+    const key = entryKey(row);
+    if (seen.has(key)) {
+      removedCount++;
+      continue;
+    }
+    seen.add(key);
+    unique.push(row);
+  }
+  return { unique, removedCount };
+}
+
 export function verifyEntries(
   rows: Entry[],
   users: GiveawayRecipient[],
@@ -67,8 +87,10 @@ export function verifyEntries(
   const additions = new Map<string, GiveawayRecipient>();
   const issues: string[] = [];
   const duplicateEntries: string[] = [];
+  const issueIndices = new Set<number>();
+  const duplicateIndices = new Set<number>();
   let duplicates = 0;
-  for (const row of rows) {
+  for (const [index, row] of rows.entries()) {
     const matches = users.filter(
       (user) =>
         (row.email === undefined || user.email.toLowerCase() === row.email) &&
@@ -77,12 +99,14 @@ export function verifyEntries(
     const user = matches[0];
     if (!user || matches.length !== 1) {
       issues.push(Object.values(row).join(" / "));
+      issueIndices.add(index);
     } else if (selected.has(user.userId) || additions.has(user.userId)) {
       duplicates++;
+      duplicateIndices.add(index);
       duplicateEntries.push(
         [row.username && `@${row.username}`, row.email].filter(Boolean).join(" / "),
       );
     } else additions.set(user.userId, user);
   }
-  return { additions, issues, duplicates, duplicateEntries };
+  return { additions, issues, duplicates, duplicateEntries, issueIndices, duplicateIndices };
 }

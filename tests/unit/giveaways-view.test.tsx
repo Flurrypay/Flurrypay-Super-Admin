@@ -184,4 +184,23 @@ describe("giveaway recipients", () => {
     expect(screen.getByText("@samlus")).toBeVisible();
     expect(screen.getByText("Has active locked giveaway")).toBeVisible();
   });
+
+  it("sorts unresolved entries to the top with red borders and lets admins remove or trim them", async () => {
+    renderAs("admin");
+    fireEvent.paste(screen.getByLabelText("Find customers"), {
+      clipboardData: { getData: () => "@ada, ada@example.com, @obi, @missing_user, @obi" },
+    });
+    expect(await screen.findByText(/2 verified · 1 duplicates · 1 unresolved/)).toBeVisible();
+
+    const chips = screen.getAllByRole("button", { name: /^Discard / });
+    expect(chips[0]).toHaveAttribute("aria-label", "Discard @missing_user");
+    expect(chips[0]).toHaveClass("rounded-full", "border-destructive");
+    expect(chips[1]).toHaveAttribute("aria-label", "Discard ada@example.com");
+
+    fireEvent.click(screen.getByRole("button", { name: "Remove missing (1)" }));
+    expect(await screen.findByText(/2 verified · 1 duplicates · 0 unresolved/)).toBeVisible();
+
+    fireEvent.click(screen.getByRole("button", { name: "Trim duplicates (1)" }));
+    expect(await screen.findByText(/2 verified · 0 duplicates · 0 unresolved/)).toBeVisible();
+  });
 });

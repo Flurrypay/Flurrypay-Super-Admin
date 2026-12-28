@@ -7,7 +7,7 @@ import { Label } from "@/components/ui/label";
 
 import { type GiveawayRecipient, lookupGiveawayRecipients, searchGiveawayRecipients } from "./api";
 import { RecipientIdentity } from "./recipient-identity";
-import { type Entry, entry, parseCsv, verifyEntries } from "./recipients";
+import { dedupeEntries, type Entry, entry, parseCsv, verifyEntries } from "./recipients";
 
 export function RecipientPicker({
   selected,
@@ -50,15 +50,24 @@ export function RecipientPicker({
     enabled: identifiers.length > 0 && !reading,
     gcTime: 0,
   });
-  const { additions, issues, duplicates, duplicateEntries } = verifyEntries(
-    rows,
-    batch.data ?? [],
-    selected,
-  );
+  const { additions, issues, duplicates, duplicateEntries, issueIndices, duplicateIndices } =
+    verifyEntries(rows, batch.data ?? [], selected);
   const full = selected.size + additions.size > 100;
+  const hasBatchResults = !reading && !batch.isFetching && !batch.isError && rows.length > 0;
+  const orderedChips = rows
+    .map((row, index) => ({
+      row,
+      index,
+      isIssue: hasBatchResults && issueIndices.has(index),
+      isDuplicate: hasBatchResults && duplicateIndices.has(index),
+    }))
+    .sort((a, b) => {
+      const rank = (item: typeof a) => (item.isIssue ? 0 : item.isDuplicate ? 1 : 2);
+      return rank(a) - rank(b) || a.index - b.index;
+    });
   function update(next: string, items: Entry[] = [], replace = false) {
     setActive(-1);
-    const combined = replace ? items : [...rows, ...items];
+    const { unique: combined } = dedupeEntries(replace ? items : [...rows, ...items]);
     onPending(Boolean(next.trim() || combined.length));
     if (
       combined.length > 100 ||
@@ -118,16 +127,21 @@ export function RecipientPicker({
       </div>
       <div className="rounded-lg border bg-background focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/15">
         {rows.length > 0 && (
-          <div className="flex max-h-28 flex-wrap gap-1 overflow-auto px-3 pt-3">
-            {rows.map((row, i) => {
+          <div className="flex max-h-36 flex-wrap gap-1.5 overflow-auto px-3 pt-3">
+            {orderedChips.map(({ row, index: i, isIssue, isDuplicate }) => {
               const label = [row.username && "@" + row.username, row.email]
                 .filter(Boolean)
                 .join(" · ");
+              const chipClass = isIssue
+                ? "border border-destructive bg-destructive/10 text-destructive hover:bg-destructive/20"
+                : isDuplicate
+                  ? "border border-amber-500/50 bg-amber-500/10 text-amber-800 hover:bg-amber-500/20 dark:text-amber-300"
+                  : "border border-transparent bg-muted hover:bg-destructive/10";
               return (
                 <button
-                  key={i}
+                  key={`${i}-${label}`}
                   type="button"
-                  className="inline-flex items-center gap-1 rounded-md bg-muted px-2 py-1 text-xs hover:bg-destructive/10"
+                  className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs transition-colors ${chipClass}`}
                   aria-label={`Discard ${label}`}
                   onClick={() => {
                     update(
@@ -361,6 +375,43 @@ export function RecipientPicker({
               <strong>
                 {additions.size} verified · {duplicates} duplicates · {issues.length} unresolved
               </strong>
+              {(issues.length > 0 || duplicates > 0) && (
+                <div className="flex flex-wrap gap-2">
+                  {issues.length > 0 && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      className="border-destructive/50 text-destructive hover:bg-destructive/10"
+                      onClick={() => {
+                        update(
+                          search,
+                          rows.filter((_, index) => !issueIndices.has(index)),
+                          true,
+                        );
+                      }}
+                    >
+                      Remove missing ({issues.length})
+                    </Button>
+                  )}
+                  {duplicates > 0 && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => {
+                        update(
+                          search,
+                          rows.filter((_, index) => !duplicateIndices.has(index)),
+                          true,
+                        );
+                      }}
+                    >
+                      Trim duplicates ({duplicates})
+                    </Button>
+                  )}
+                </div>
+              )}
               {duplicateEntries.length > 0 && (
                 <p className="max-h-24 overflow-auto text-xs break-words text-muted-foreground">
                   Duplicate entries skipped: {duplicateEntries.join(", ")}.
