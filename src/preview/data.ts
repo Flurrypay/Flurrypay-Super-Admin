@@ -124,6 +124,8 @@ export interface PreviewUser {
   hasVerifiedNIN: boolean;
   hasVerifiedAddress: boolean;
   hasVerifiedGovernmentId: string | null;
+  isCreator: boolean;
+  referredById: string | null;
   level: number;
   walletBalance: string;
   referralBalance: string;
@@ -162,6 +164,8 @@ export const users: PreviewUser[] = Array.from({ length: 48 }, (_, i) => {
     hasVerifiedNIN: level >= 1 && rand() > 0.4,
     hasVerifiedAddress: level >= 2,
     hasVerifiedGovernmentId: level >= 3 ? "PASSPORT" : null,
+    isCreator: false,
+    referredById: null,
     level,
     walletBalance: between(0, 850_000).toFixed(2),
     referralBalance: (rand() > 0.7 ? between(500, 15_000) : 0).toFixed(2),
@@ -175,6 +179,13 @@ export const users: PreviewUser[] = Array.from({ length: 48 }, (_, i) => {
     reasonForBlock: i === 7 ? "blocked_by_admin" : null,
     blockedAt: i === 7 ? ago(9 * DAY) : null,
   };
+});
+
+const previewCreators = users.slice(0, 4);
+users.forEach((user, index) => {
+  const creator = previewCreators[index % previewCreators.length];
+  if (index < previewCreators.length) user.isCreator = true;
+  else if (creator) user.referredById = creator.id;
 });
 
 export const fullName = (u: { firstName: string; lastName: string }) =>

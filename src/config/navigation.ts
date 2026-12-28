@@ -12,6 +12,7 @@ import {
   ScanFaceIcon,
   ShieldAlertIcon,
   ShieldCheckIcon,
+  TrophyIcon,
   Undo2Icon,
   UserCogIcon,
   UsersIcon,
@@ -153,6 +154,21 @@ export const navigation: NavGroup[] = [
         access: { permission: "settings.manage" },
         shortcut: "x",
         description: "Customer pricing: USD buy and sell rates, markups and the swap fee.",
+      },
+    ],
+  },
+  {
+    label: "Growth",
+    items: [
+      {
+        id: "leaderboard",
+        label: "Leaderboard",
+        href: "/leaderboard",
+        icon: TrophyIcon,
+        access: { superAdmin: true },
+        shortcut: "l",
+        description:
+          "Rank customers, designated creators and staff using tracked activity for a selected period.",
       },
     ],
   },

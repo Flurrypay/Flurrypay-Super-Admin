@@ -1748,6 +1748,284 @@ route("GET", `${fin}/nomba/balance`, () => {
 });
 route("GET", `${fin}/payout-providers`, () => json({ success: true, data: payoutProviders }));
 
+function previewLeaderboardRange(period: string) {
+  const endDate = new Date(PREVIEW_NOW);
+  if (period === "all-time") {
+    return {
+      startDate: null,
+      endDate: endDate.toISOString(),
+      timeZone: "Africa/Lagos",
+    };
+  }
+
+  const watNow = new Date(PREVIEW_NOW + 60 * 60 * 1000);
+  let day = watNow.getUTCDate();
+  if (period === "weekly") day -= (watNow.getUTCDay() + 6) % 7;
+  if (period === "monthly") day = 1;
+  const startDate = new Date(
+    Date.UTC(watNow.getUTCFullYear(), watNow.getUTCMonth(), day) - 60 * 60 * 1000,
+  );
+  return {
+    startDate: startDate.toISOString(),
+    endDate: endDate.toISOString(),
+    timeZone: "Africa/Lagos",
+  };
+}
+
+function leaderboardPage<T>(rows: T[], req: Req) {
+  const limit = Math.min(200, Math.max(1, Number(req.query.get("limit")) || 50));
+  const offset = Math.max(0, Number(req.query.get("offset")) || 0);
+  return { rows: rows.slice(offset, offset + limit), total: rows.length };
+}
+
+function leaderboardSearch(req: Req, ...fields: (string | null | undefined)[]) {
+  const term = req.query.get("search")?.trim().toLowerCase();
+  return !term || contains(term, ...fields);
+}
+
+const SUCCESSFUL_TRANSACTION_STATUSES = new Set(["COMPLETED", "SUCCESS", "SUCCESSFUL"]);
+const PREVIEW_CRYPTO_RATES: Record<string, number> = {
+  BTC: 150_000_000,
+  ETH: 5_200_000,
+  USDT: 1_550,
+  SOL: 240_000,
+};
+
+function customerLeaderboardRows(period: string, req: Req) {
+  const range = previewLeaderboardRange(period);
+  const totals = new Map<string, { volumeNgn: number; transactionCount: number }>();
+  for (const transaction of transactions) {
+    if (
+      !SUCCESSFUL_TRANSACTION_STATUSES.has(transaction.status.toUpperCase()) ||
+      !inRange(transaction.createdAt, range.startDate, range.endDate)
+    ) {
+      continue;
+    }
+    const user = users.find((candidate) => candidate.id === transaction.userId);
+    if (!user) continue;
+    const volume =
+      Number(transaction.amount) *
+      (transaction.currencyType === "FIAT" ? 1 : (PREVIEW_CRYPTO_RATES[transaction.currency] ?? 1));
+    const current = totals.get(user.id) ?? { volumeNgn: 0, transactionCount: 0 };
+    current.volumeNgn += volume;
+    current.transactionCount++;
+    totals.set(user.id, current);
+  }
+
+  const sortBy = req.query.get("sortBy") === "transactionCount" ? "transactionCount" : "volumeNgn";
+  const sortOrder = req.query.get("sortOrder") === "asc" ? 1 : -1;
+  const rows = [...totals.entries()]
+    .map(([userId, stats]) => {
+      const user = users.find((candidate) => candidate.id === userId);
+      return user
+        ? {
+            userId,
+            firstName: user.firstName,
+            lastName: user.lastName,
+            userName: user.userName,
+            volumeNgn: stats.volumeNgn.toFixed(2),
+            transactionCount: stats.transactionCount,
+          }
+        : null;
+    })
+    .filter((row): row is NonNullable<typeof row> => !!row)
+    .filter((row) => leaderboardSearch(req, row.firstName, row.lastName, row.userName))
+    .sort((a, b) => {
+      const aValue = sortBy === "volumeNgn" ? Number(a.volumeNgn) : a.transactionCount;
+      const bValue = sortBy === "volumeNgn" ? Number(b.volumeNgn) : b.transactionCount;
+      return (aValue - bValue) * sortOrder;
+    });
+  return { ...leaderboardPage(rows, req), period, range };
+}
+
+function creatorLeaderboardRows(period: string, req: Req) {
+  const range = previewLeaderboardRange(period);
+  const creators = users.filter((user) => user.isCreator);
+  const rows = creators.map((creator) => {
+    const referrals = users.filter(
+      (user) =>
+        user.referredById === creator.id && inRange(user.createdAt, range.startDate, range.endDate),
+    );
+    const referredIds = new Set(
+      users.filter((user) => user.referredById === creator.id).map((user) => user.id),
+    );
+    const referredTransactions = transactions.filter(
+      (transaction) =>
+        referredIds.has(transaction.userId) &&
+        SUCCESSFUL_TRANSACTION_STATUSES.has(transaction.status.toUpperCase()) &&
+        inRange(transaction.createdAt, range.startDate, range.endDate),
+    );
+    const activeReferredCustomers = new Set(
+      referredTransactions.map((transaction) => transaction.userId),
+    ).size;
+    const volumeNgn = referredTransactions.reduce(
+      (sum, transaction) =>
+        sum +
+        Number(transaction.amount) *
+          (transaction.currencyType === "FIAT"
+            ? 1
+            : (PREVIEW_CRYPTO_RATES[transaction.currency] ?? 1)),
+      0,
+    );
+    return {
+      userId: creator.id,
+      firstName: creator.firstName,
+      lastName: creator.lastName,
+      userName: creator.userName,
+      referralCount: referrals.length,
+      activeReferredCustomers,
+      transactionCount: referredTransactions.length,
+      volumeNgn: volumeNgn.toFixed(2),
+    };
+  });
+  const sortKey = req.query.get("sortBy") ?? "volumeNgn";
+  const sortOrder = req.query.get("sortOrder") === "asc" ? 1 : -1;
+  const filtered = rows
+    .filter((row) => leaderboardSearch(req, row.firstName, row.lastName, row.userName))
+    .sort(
+      (a, b) =>
+        (Number(a[sortKey as keyof typeof a]) - Number(b[sortKey as keyof typeof b])) * sortOrder,
+    );
+  return { ...leaderboardPage(filtered, req), period, range };
+}
+
+function staffLeaderboardRows(period: string, req: Req) {
+  const range = previewLeaderboardRange(period);
+  const chatReplies = Object.values(chatMessages).flat();
+  const rows = admins
+    .filter((admin) => admin.role !== "superAdmin")
+    .map((admin) => {
+      const decisions = auditLogs.filter(
+        (log) =>
+          log.adminId === admin.id &&
+          (log.action === "KYC_APPROVED" || log.action === "KYC_REJECTED") &&
+          inRange(log.createdAt, range.startDate, range.endDate),
+      );
+      return {
+        adminId: admin.id,
+        firstName: admin.firstName,
+        lastName: admin.lastName,
+        userName: admin.userName,
+        role: admin.role,
+        approvedCount: decisions.filter((log) => log.action === "KYC_APPROVED").length,
+        rejectedCount: decisions.filter((log) => log.action === "KYC_REJECTED").length,
+        supportReplies: chatReplies.filter(
+          (message) =>
+            message.senderId === admin.id &&
+            inRange(message.createdAt, range.startDate, range.endDate),
+        ).length,
+      };
+    })
+    .filter((row) => leaderboardSearch(req, row.firstName, row.lastName, row.userName));
+  const sortKey = req.query.get("sortBy") ?? "kycDecisions";
+  const sortOrder = req.query.get("sortOrder") === "asc" ? 1 : -1;
+  rows.sort((a, b) => {
+    const aValue =
+      sortKey === "kycDecisions" ? a.approvedCount + a.rejectedCount : a[sortKey as keyof typeof a];
+    const bValue =
+      sortKey === "kycDecisions" ? b.approvedCount + b.rejectedCount : b[sortKey as keyof typeof b];
+    return (Number(aValue) - Number(bValue)) * sortOrder;
+  });
+  return {
+    ...leaderboardPage(rows, req),
+    period,
+    range,
+    qualityTrackingAvailable: false,
+  };
+}
+
+function leaderboardOverview(period: string) {
+  const req = {
+    method: "GET",
+    path: "",
+    query: new URLSearchParams({ limit: "5", offset: "0" }),
+    body: {},
+  };
+  return {
+    period,
+    customers: customerLeaderboardRows(period, req),
+    creators: creatorLeaderboardRows(period, req),
+    staff: staffLeaderboardRows(period, req),
+  };
+}
+
+route("GET", `${fin}/leaderboards/overview`, (req) => {
+  const period = req.query.get("period") ?? "monthly";
+  if (!["daily", "weekly", "monthly", "all-time"].includes(period)) {
+    return json({ message: "Invalid leaderboard period" }, 400);
+  }
+  return json({ message: "Leaderboard overview retrieved", data: leaderboardOverview(period) });
+});
+route("GET", `${fin}/leaderboards/customers`, (req) => {
+  const period = req.query.get("period") ?? "monthly";
+  if (!["daily", "weekly", "monthly", "all-time"].includes(period)) {
+    return json({ message: "Invalid leaderboard period" }, 400);
+  }
+  return json({
+    message: "Customer leaderboard retrieved",
+    data: customerLeaderboardRows(period, req),
+  });
+});
+route("GET", `${fin}/leaderboards/creators`, (req) => {
+  const period = req.query.get("period") ?? "monthly";
+  if (!["daily", "weekly", "monthly", "all-time"].includes(period)) {
+    return json({ message: "Invalid leaderboard period" }, 400);
+  }
+  return json({
+    message: "Creator leaderboard retrieved",
+    data: creatorLeaderboardRows(period, req),
+  });
+});
+route("GET", `${fin}/leaderboards/staff`, (req) => {
+  const period = req.query.get("period") ?? "monthly";
+  if (!["daily", "weekly", "monthly", "all-time"].includes(period)) {
+    return json({ message: "Invalid leaderboard period" }, 400);
+  }
+  return json({ message: "Staff leaderboard retrieved", data: staffLeaderboardRows(period, req) });
+});
+route("GET", `${fin}/leaderboards/creator-candidates`, (req) => {
+  const term = req.query.get("search")?.trim().toLowerCase() ?? "";
+  if (term.length < 2 || term.length > 100) {
+    return json({ message: "Search must contain between 2 and 100 characters" }, 400);
+  }
+  const data = users
+    .filter(
+      (user) =>
+        !user.isCreator &&
+        [user.firstName, user.lastName, user.userName].some((value) =>
+          value.toLowerCase().includes(term),
+        ),
+    )
+    .slice(0, 10)
+    .map(({ id, firstName, lastName, userName }) => ({
+      userId: id,
+      firstName,
+      lastName,
+      userName,
+    }));
+  return json({ message: "Creator candidates retrieved", data });
+});
+route("PATCH", `${fin}/leaderboards/creators/:userId`, (req, [userId]) => {
+  const user = users.find((candidate) => candidate.id === userId);
+  if (!user) return notFound("User not found");
+  if (typeof req.body.isCreator !== "boolean") {
+    return json({ message: "A boolean isCreator value is required" }, 400);
+  }
+  const changed = user.isCreator !== req.body.isCreator;
+  if (changed) {
+    user.isCreator = req.body.isCreator;
+    audit(
+      "CREATOR_DESIGNATION_CHANGED",
+      { isCreator: user.isCreator },
+      { type: "user", id: user.id },
+    );
+  }
+  return json({
+    message: "Creator designation updated",
+    data: { userId: user.id, isCreator: user.isCreator, changed },
+  });
+});
+
 /**
  * The one call the treasury page's headline figures come from.
  *
