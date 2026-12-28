@@ -50,7 +50,11 @@ export function RecipientPicker({
     enabled: identifiers.length > 0 && !reading,
     gcTime: 0,
   });
-  const { additions, issues, duplicates } = verifyEntries(rows, batch.data ?? [], selected);
+  const { additions, issues, duplicates, duplicateEntries } = verifyEntries(
+    rows,
+    batch.data ?? [],
+    selected,
+  );
   const full = selected.size + additions.size > 100;
   function update(next: string, items: Entry[] = [], replace = false) {
     setActive(-1);
@@ -357,6 +361,11 @@ export function RecipientPicker({
               <strong>
                 {additions.size} verified · {duplicates} duplicates · {issues.length} unresolved
               </strong>
+              {duplicateEntries.length > 0 && (
+                <p className="max-h-24 overflow-auto text-xs break-words text-muted-foreground">
+                  Duplicate entries skipped: {duplicateEntries.join(", ")}.
+                </p>
+              )}
               {issues.length > 0 && (
                 <p role="alert" className="max-h-32 overflow-auto break-words text-destructive">
                   No unique eligible match for {issues.join(", ")}. These entries will be excluded.

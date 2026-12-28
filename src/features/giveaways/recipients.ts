@@ -66,6 +66,7 @@ export function verifyEntries(
 ) {
   const additions = new Map<string, GiveawayRecipient>();
   const issues: string[] = [];
+  const duplicateEntries: string[] = [];
   let duplicates = 0;
   for (const row of rows) {
     const matches = users.filter(
@@ -76,8 +77,12 @@ export function verifyEntries(
     const user = matches[0];
     if (!user || matches.length !== 1) {
       issues.push(Object.values(row).join(" / "));
-    } else if (selected.has(user.userId) || additions.has(user.userId)) duplicates++;
-    else additions.set(user.userId, user);
+    } else if (selected.has(user.userId) || additions.has(user.userId)) {
+      duplicates++;
+      duplicateEntries.push(
+        [row.username && `@${row.username}`, row.email].filter(Boolean).join(" / "),
+      );
+    } else additions.set(user.userId, user);
   }
-  return { additions, issues, duplicates };
+  return { additions, issues, duplicates, duplicateEntries };
 }

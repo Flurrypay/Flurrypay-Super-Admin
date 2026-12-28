@@ -136,6 +136,7 @@ describe("giveaway recipients", () => {
       clipboardData: { getData: () => "@Ada, ada@example.com,obi,unknown" },
     });
     expect(await screen.findByText(/2 verified · 1 duplicates · 1 unresolved/)).toBeVisible();
+    expect(screen.getByText(/Duplicate entries skipped: ada@example.com/)).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: /Add 2 verified/ }));
     expect(screen.getByText("Selected customers (2/100)")).toBeVisible();
     expect(giveawayApi.createGiveawayCampaign).not.toHaveBeenCalled();

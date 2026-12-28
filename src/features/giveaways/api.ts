@@ -11,6 +11,11 @@ const recipientSchema = z.object({
   lastName: z.string().catch(""),
   userName: z.string().nullable(),
   email: z.string(),
+  phoneNumber: z.string().nullable().optional().catch(null),
+  level: z.coerce.number().optional().catch(undefined),
+  isConfirmed: z.boolean().optional().catch(undefined),
+  hasVerifiedBVN: z.boolean().optional().catch(undefined),
+  hasVerifiedNIN: z.boolean().optional().catch(undefined),
 });
 export type GiveawayRecipient = z.output<typeof recipientSchema>;
 
