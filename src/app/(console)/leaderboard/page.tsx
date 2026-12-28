@@ -8,7 +8,7 @@ export const metadata: Metadata = { title: "Leaderboard" };
 
 export default function LeaderboardPage() {
   return (
-    <AccessGuard rule={{ superAdmin: true }}>
+    <AccessGuard rule="authenticated">
       <PageHeader
         title="Leaderboard"
         description="Compare customer activity, creator conversions and tracked staff outcomes."

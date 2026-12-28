@@ -156,7 +156,7 @@ export const navigation: NavGroup[] = [
         label: "Leaderboard",
         href: "/leaderboard",
         icon: TrophyIcon,
-        access: { superAdmin: true },
+        access: "authenticated",
         shortcut: "l",
         description:
           "Rank customers, designated creators and staff using tracked activity for a selected period.",
@@ -166,10 +166,10 @@ export const navigation: NavGroup[] = [
         label: "Giveaways",
         href: "/giveaways",
         icon: GiftIcon,
-        access: { superAdmin: true },
+        access: "authenticated",
         shortcut: "g",
         description:
-          "Issue bulk customer rewards and track the crypto purchase-and-sale requirement before funds unlock.",
+          "Review giveaway history; Super Admins can issue rewards and track the crypto purchase-and-sale unlock requirement.",
       },
     ],
   },

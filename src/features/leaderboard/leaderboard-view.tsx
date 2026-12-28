@@ -32,6 +32,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useAdmin } from "@/features/auth/admin-context";
+import { isSuperAdmin } from "@/features/auth/permissions";
 
 import {
   type CreatorCandidate,
@@ -138,10 +140,10 @@ function CustomerColumns(): DataColumn<CustomerLeaderboardRow>[] {
 }
 
 function CreatorColumns(
-  onRemove: (row: CreatorLeaderboardRow) => void,
+  onRemove: ((row: CreatorLeaderboardRow) => void) | undefined,
   isUpdating: boolean,
 ): DataColumn<CreatorLeaderboardRow>[] {
-  return [
+  const columns: DataColumn<CreatorLeaderboardRow>[] = [
     { id: "creator", header: "Creator", required: true, cell: userCell },
     {
       id: "referralCount",
@@ -174,7 +176,9 @@ function CreatorColumns(
       align: "right",
       cell: (row) => <Amount value={row.volumeNgn} currency="NGN" />,
     },
-    {
+  ];
+  if (onRemove) {
+    columns.push({
       id: "actions",
       header: "Creator status",
       cell: (row) => (
@@ -191,8 +195,9 @@ function CreatorColumns(
           Remove
         </Button>
       ),
-    },
-  ];
+    });
+  }
+  return columns;
 }
 
 function StaffColumns(): DataColumn<StaffLeaderboardRow>[] {
@@ -313,6 +318,7 @@ function CreatorPanel({
   period: LeaderboardPeriod;
   table: ReturnType<typeof useLeaderboardTableState>;
 }) {
+  const canManageCreators = isSuperAdmin(useAdmin());
   const queryClient = useQueryClient();
   const [candidateSearch, setCandidateSearch] = useState("");
   const sortBy =
@@ -349,7 +355,7 @@ function CreatorPanel({
   const candidates = useQuery({
     queryKey: ["leaderboard", "creator-candidates", candidateSearch],
     queryFn: ({ signal }) => searchCreatorCandidates(candidateSearch, signal),
-    enabled: candidateSearch.trim().length >= 2,
+    enabled: canManageCreators && candidateSearch.trim().length >= 2,
   });
   const designation = useMutation({
     mutationFn: ({ userId, isCreator }: { userId: string; isCreator: boolean }) =>
@@ -360,10 +366,15 @@ function CreatorPanel({
   });
   const columns = useMemo(
     () =>
-      CreatorColumns((row) => {
-        designation.mutate({ userId: row.userId, isCreator: false });
-      }, designation.isPending),
-    [designation],
+      CreatorColumns(
+        canManageCreators
+          ? (row) => {
+              designation.mutate({ userId: row.userId, isCreator: false });
+            }
+          : undefined,
+        designation.isPending,
+      ),
+    [canManageCreators, designation],
   );
   const candidateColumns = useMemo<DataColumn<CreatorCandidate>[]>(
     () => [
@@ -390,49 +401,52 @@ function CreatorPanel({
 
   return (
     <div className="grid gap-4">
-      <section
-        className="grid gap-2 rounded-md border bg-card p-3"
-        aria-labelledby="creator-add-title"
-      >
-        <div>
-          <h2 id="creator-add-title" className="text-sm font-medium">
-            Designate a creator
-          </h2>
-          <p className="text-xs text-muted-foreground">
-            Search by name or username. Creator attribution uses the existing referral relationship.
-          </p>
-        </div>
-        <SearchInput
-          value={candidateSearch}
-          onChange={setCandidateSearch}
-          placeholder="Find an account to designate"
-        />
-        {candidateSearch.trim().length >= 2 && (
-          <DataTable
-            label="Creator candidates"
-            subject="creator candidates"
-            rows={candidates.data ?? []}
-            columns={candidateColumns}
-            getRowId={(row) => row.userId}
-            isLoading={candidates.isFetching}
-            error={candidates.error}
-            onRetry={() => void candidates.refetch()}
-            empty={{
-              icon: SearchIcon,
-              title: "No matching accounts",
-              description: "Try a different name or username.",
-            }}
+      {canManageCreators && (
+        <section
+          className="grid gap-2 rounded-md border bg-card p-3"
+          aria-labelledby="creator-add-title"
+        >
+          <div>
+            <h2 id="creator-add-title" className="text-sm font-medium">
+              Designate a creator
+            </h2>
+            <p className="text-xs text-muted-foreground">
+              Search by name or username. Creator attribution uses the existing referral
+              relationship.
+            </p>
+          </div>
+          <SearchInput
+            value={candidateSearch}
+            onChange={setCandidateSearch}
+            placeholder="Find an account to designate"
           />
-        )}
-        {designation.isError && (
-          <ErrorState error={designation.error} subject="creator designation" />
-        )}
-        {designation.isSuccess && (
-          <p role="status" className="text-sm text-success">
-            Creator designation updated.
-          </p>
-        )}
-      </section>
+          {candidateSearch.trim().length >= 2 && (
+            <DataTable
+              label="Creator candidates"
+              subject="creator candidates"
+              rows={candidates.data ?? []}
+              columns={candidateColumns}
+              getRowId={(row) => row.userId}
+              isLoading={candidates.isFetching}
+              error={candidates.error}
+              onRetry={() => void candidates.refetch()}
+              empty={{
+                icon: SearchIcon,
+                title: "No matching accounts",
+                description: "Try a different name or username.",
+              }}
+            />
+          )}
+          {designation.isError && (
+            <ErrorState error={designation.error} subject="creator designation" />
+          )}
+          {designation.isSuccess && (
+            <p role="status" className="text-sm text-success">
+              Creator designation updated.
+            </p>
+          )}
+        </section>
+      )}
 
       <LeaderboardTable
         title="Creators"

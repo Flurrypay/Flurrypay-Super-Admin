@@ -1,6 +1,6 @@
 # FlurryPay Admin
 
-Operations console for the FlurryPay platform. Administrators use it to monitor transactions and stuck transfers, review KYC, work compliance alerts and risk cases, manage customer accounts, watch treasury and pricing, audit administrator activity, and manage staff access and their own account security. It runs directly against the FlurryPay API.
+Operations console for the FlurryPay platform. Administrators use it to monitor transactions, review KYC, work compliance alerts and risk cases, manage customer accounts, watch treasury and pricing, audit administrator activity, and manage staff access and their own account security. It runs directly against the FlurryPay API.
 
 ## Documentation
 
@@ -14,9 +14,10 @@ Operations console for the FlurryPay platform. Administrators use it to monitor 
 ## Modules
 
 - **Monitor:** Overview (what needs attention), Reports (transactions and sign-ups per day, with table views).
-- **Operations:** Transactions (list, filters, quick view, full page, server export), Stranded transfers (resolve as delivered or refund), Reversals (super admin), KYC review (paged queue, documents, approve or reject).
+- **Operations:** Transactions (list, filters, quick view, full page, server export), Reversals (super admin), KYC review (paged queue, documents, approve or reject).
 - **Risk & compliance:** Compliance (alerts, customer risk profiles, suspicious activity report register), Risk (cases, evidence requests, holds).
 - **Finance:** Treasury (settlement coverage, payout accounts, earnings), Rates (USD rates, markups, swap fee).
+- **Growth:** Leaderboards and giveaway history are available to all admins; only Super Admins can create and issue giveaways.
 - **Customers:** Users (paged search, bulk suspend and freeze, detail with KYC, wallets, transactions, activity, audit history, account controls, statements, holds).
 - **Governance:** Audit log (date and target filters, before/after changes, export), Administrators (invite, custom roles, sessions, invitations, suspend, remove).
 - **Account:** Security (2FA, recovery codes, transaction PIN, session).

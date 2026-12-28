@@ -8,10 +8,10 @@ export const metadata: Metadata = { title: "Giveaways" };
 
 export default function GiveawaysPage() {
   return (
-    <AccessGuard rule={{ superAdmin: true }}>
+    <AccessGuard rule="authenticated">
       <PageHeader
         title="Giveaways"
-        description="Issue controlled rewards and track each recipient's buy-and-sell unlock progress."
+        description="Review campaign history. Super Admins can issue controlled rewards and track each recipient's buy-and-sell unlock progress."
       />
       <GiveawaysView />
     </AccessGuard>
