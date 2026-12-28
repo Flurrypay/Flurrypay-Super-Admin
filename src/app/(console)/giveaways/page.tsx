@@ -11,7 +11,7 @@ export default function GiveawaysPage() {
     <AccessGuard rule="authenticated">
       <PageHeader
         title="Giveaways"
-        description="Review campaign history. Super Admins can issue controlled rewards and track each recipient's buy-and-sell unlock progress."
+        description="Review past campaigns and issue spendable Naira deposits to verified customers."
       />
       <GiveawaysView />
     </AccessGuard>

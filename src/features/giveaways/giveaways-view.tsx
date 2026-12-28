@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { SearchIcon, XIcon } from "lucide-react";
+import { XIcon } from "lucide-react";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 
@@ -17,7 +17,8 @@ import { isAdminOrSuperAdmin } from "@/features/auth/permissions";
 import { AppError } from "@/lib/api/errors";
 
 import type { GiveawayCampaignRecipient, GiveawayRecipient } from "./api";
-import { createGiveawayCampaign, fetchGiveawayHistory, searchGiveawayRecipients } from "./api";
+import { createGiveawayCampaign, fetchGiveawayHistory } from "./api";
+import { RecipientPicker } from "./recipient-picker";
 
 const HISTORY_PAGE_SIZE = 10;
 
@@ -28,15 +29,14 @@ function fullName(user: { firstName: string; lastName: string; userName: string 
 
 function recipientStatus(recipient: GiveawayCampaignRecipient) {
   return recipient.status === "UNLOCKED"
-    ? "Unlocked for spending and withdrawal"
-    : "Locked — crypto buy and sale required";
+    ? "Available for spending and withdrawal"
+    : "Pending release";
 }
 
 export function GiveawaysView() {
   const canIssueCampaigns = isAdminOrSuperAdmin(useAdmin());
   const queryClient = useQueryClient();
-  const [search, setSearch] = useState("");
-  const [submittedSearch, setSubmittedSearch] = useState("");
+  const [pending, setPending] = useState(false);
   const [selected, setSelected] = useState<Map<string, GiveawayRecipient>>(new Map());
   const [amount, setAmount] = useState("");
   const [title, setTitle] = useState("");
@@ -48,11 +48,6 @@ export function GiveawaysView() {
   const [retryRequired, setRetryRequired] = useState(false);
   const idempotencyKey = useRef<string | null>(null);
 
-  const recipients = useQuery({
-    queryKey: ["giveaway-recipients", submittedSearch],
-    queryFn: ({ signal }) => searchGiveawayRecipients(submittedSearch, signal),
-    enabled: canIssueCampaigns && submittedSearch.length >= 2,
-  });
   const history = useQuery({
     queryKey: ["giveaway-history", historyOffset],
     queryFn: ({ signal }) => fetchGiveawayHistory(HISTORY_PAGE_SIZE, historyOffset, signal),
@@ -66,6 +61,7 @@ export function GiveawaysView() {
     parsedAmount > 0 &&
     parsedAmount <= 100_000;
   const formValid =
+    !pending &&
     selected.size > 0 &&
     selected.size <= 100 &&
     amountValid &&
@@ -155,76 +151,20 @@ export function GiveawaysView() {
             className="grid gap-5"
             onSubmit={(event) => {
               event.preventDefault();
-              setSubmittedSearch(search.trim());
             }}
           >
-            <div className="grid gap-2">
-              <Label htmlFor="giveaway-search">Find customers</Label>
-              <div className="flex flex-col gap-2 sm:flex-row">
-                <Input
-                  id="giveaway-search"
-                  value={search}
-                  disabled={retryRequired}
-                  onChange={(event) => {
-                    setSearch(event.target.value);
-                  }}
-                  placeholder="Search name, username or email"
-                  maxLength={100}
-                />
-                <Button
-                  type="submit"
-                  variant="outline"
-                  disabled={retryRequired || search.trim().length < 2}
-                >
-                  <SearchIcon aria-hidden />
-                  Search
-                </Button>
-              </div>
-            </div>
-
-            {recipients.isError && (
-              <p role="alert" className="text-sm text-destructive">
-                {recipients.error instanceof Error
-                  ? recipients.error.message
-                  : "Could not search customers."}
-              </p>
-            )}
-            {submittedSearch && recipients.data && (
-              <div className="grid gap-2 rounded-md border p-3" aria-live="polite">
-                <div className="flex items-center justify-between gap-3 text-sm">
-                  <span className="font-medium">Matching customers</span>
-                  <span className="text-muted-foreground">{selected.size}/100 selected</span>
-                </div>
-                {recipients.data.length === 0 ? (
-                  <p className="py-2 text-sm text-muted-foreground">No eligible customers found.</p>
-                ) : (
-                  <ul className="grid max-h-72 gap-1 overflow-y-auto">
-                    {recipients.data.map((recipient) => (
-                      <li key={recipient.userId}>
-                        <label className="flex cursor-pointer items-start gap-3 rounded-md p-2 hover:bg-muted">
-                          <input
-                            type="checkbox"
-                            checked={selected.has(recipient.userId)}
-                            disabled={retryRequired}
-                            onChange={() => {
-                              toggleRecipient(recipient);
-                            }}
-                            className="mt-1 size-4 accent-primary"
-                            aria-label={`Select ${fullName(recipient)} (${recipient.email})`}
-                          />
-                          <span className="grid min-w-0 text-sm">
-                            <span className="font-medium">{fullName(recipient)}</span>
-                            <span className="truncate text-muted-foreground">
-                              {recipient.email}
-                            </span>
-                          </span>
-                        </label>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </div>
-            )}
+            <RecipientPicker
+              selected={selected}
+              disabled={retryRequired || create.isPending}
+              onSelect={(next) => {
+                setSelected(next);
+                setConfirmed(false);
+              }}
+              onPending={(value) => {
+                setPending(value);
+                if (value) setConfirmed(false);
+              }}
+            />
 
             {selected.size > 0 && (
               <div className="grid gap-2">
@@ -234,7 +174,7 @@ export function GiveawaysView() {
                     type="button"
                     variant="ghost"
                     size="sm"
-                    disabled={retryRequired}
+                    disabled={retryRequired || create.isPending}
                     onClick={() => {
                       setSelected(new Map());
                       setConfirmed(false);
@@ -249,11 +189,14 @@ export function GiveawaysView() {
                       key={recipient.userId}
                       className="flex items-center gap-1 rounded-full border bg-muted/40 py-1 pr-1 pl-3 text-xs"
                     >
-                      <span>{fullName(recipient)}</span>
+                      <span className="break-all">
+                        {fullName(recipient)} {recipient.userName && `@${recipient.userName}`} ·{" "}
+                        {recipient.email}
+                      </span>
                       <button
                         type="button"
                         className="rounded-full p-1 hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
-                        disabled={retryRequired}
+                        disabled={retryRequired || create.isPending}
                         aria-label={`Remove ${fullName(recipient)}`}
                         onClick={() => {
                           toggleRecipient(recipient);
@@ -273,7 +216,7 @@ export function GiveawaysView() {
                 <Input
                   id="giveaway-amount"
                   type="number"
-                  disabled={retryRequired}
+                  disabled={retryRequired || create.isPending}
                   min="0.01"
                   max="100000"
                   step="0.01"
@@ -292,7 +235,7 @@ export function GiveawaysView() {
                 <Textarea
                   id="giveaway-title"
                   value={title}
-                  disabled={retryRequired}
+                  disabled={retryRequired || create.isPending}
                   maxLength={200}
                   rows={3}
                   onChange={(event) => {
@@ -311,15 +254,14 @@ export function GiveawaysView() {
                   Campaign total: <Amount value={totalAmount} currency="NGN" />
                 </p>
                 <p className="text-muted-foreground">
-                  Each reward remains locked until the full reward amount is used to buy crypto and
-                  the purchased crypto is sold. Then it becomes available for spending and
-                  withdrawal.
+                  Each customer can spend or withdraw the credit immediately, subject to normal
+                  wallet limits.
                 </p>
                 <label className="mt-2 flex items-start gap-2">
                   <input
                     type="checkbox"
                     checked={confirmed}
-                    disabled={retryRequired}
+                    disabled={retryRequired || create.isPending}
                     onChange={(event) => {
                       setConfirmed(event.target.checked);
                     }}
@@ -405,7 +347,7 @@ export function GiveawaysView() {
               Giveaway history
             </h2>
             <p className="mt-1 text-sm text-muted-foreground">
-              Campaign totals, credited customers and each reward&apos;s unlock status.
+              Campaign totals, credited customers and each deposit’s status.
             </p>
           </div>
           <Button

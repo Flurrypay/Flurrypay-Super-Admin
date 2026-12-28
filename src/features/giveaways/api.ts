@@ -39,10 +39,10 @@ const campaignSchema = z.object({
 });
 export type GiveawayCampaign = z.output<typeof campaignSchema>;
 
-export function searchGiveawayRecipients(search: string, signal?: AbortSignal) {
+export function searchGiveawayRecipients(search: string | string[], signal?: AbortSignal) {
   return adminApi.post(
     `${base}/recipients/search`,
-    { search },
+    typeof search === "string" ? { search } : { identifiers: search },
     {
       schema: z
         .object({ message: z.string(), data: z.array(recipientSchema) })

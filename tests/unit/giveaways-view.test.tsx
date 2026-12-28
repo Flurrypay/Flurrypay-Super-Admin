@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { GiveawaysView } from "@/features/giveaways/giveaways-view";
@@ -63,5 +63,70 @@ describe("giveaway access", () => {
     renderAs("executive");
 
     expect(screen.queryByRole("heading", { name: "Create a giveaway" })).not.toBeInTheDocument();
+  });
+});
+
+describe("giveaway recipients", () => {
+  const ada = {
+    userId: "1",
+    firstName: "Ada",
+    lastName: "Okafor",
+    email: "ada@example.com",
+    userName: "ada",
+  };
+  const obi = {
+    userId: "2",
+    firstName: "Obi",
+    lastName: "K",
+    email: "obi@example.com",
+    userName: "obi",
+  };
+  beforeEach(() => {
+    vi.clearAllMocks();
+    giveawayApi.fetchGiveawayHistory.mockResolvedValue({ rows: [], total: 0 });
+    giveawayApi.searchGiveawayRecipients.mockResolvedValue([ada, obi]);
+  });
+  it("debounces the current search and verifies earlier entries independently", async () => {
+    renderAs("admin");
+    const input = screen.getByLabelText("Find customers");
+    fireEvent.change(input, { target: { value: "ad" } });
+    fireEvent.change(input, { target: { value: "ada," } });
+    fireEvent.change(input, { target: { value: "obi@ex" } });
+    expect(await screen.findByText(/1 verified · 0 duplicates/)).toBeVisible();
+    expect(giveawayApi.searchGiveawayRecipients).toHaveBeenCalledTimes(1);
+    await waitFor(() => {
+      expect(giveawayApi.searchGiveawayRecipients).toHaveBeenCalledWith(
+        "obi@ex",
+        expect.anything(),
+      );
+    });
+    expect(input).toHaveValue("obi@ex");
+  });
+  it("verifies the final pasted item and deduplicates by customer ID", async () => {
+    renderAs("admin");
+    fireEvent.paste(screen.getByLabelText("Find customers"), {
+      clipboardData: { getData: () => "@Ada, ada@example.com,obi,unknown" },
+    });
+    expect(await screen.findByText(/2 verified · 1 duplicates · 1 unresolved/)).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: /Add 2 verified/ }));
+    expect(screen.getByText("Selected customers (2/100)")).toBeVisible();
+    expect(giveawayApi.createGiveawayCampaign).not.toHaveBeenCalled();
+  });
+  it("checks both fields of a dropped CSV row against one account", async () => {
+    renderAs("superAdmin");
+    fireEvent.drop(screen.getByText(/Drop a CSV/), {
+      dataTransfer: {
+        files: [
+          {
+            name: "winners.csv",
+            size: 90,
+            text: () =>
+              Promise.resolve('Username,Email\r\n"ada",ADA@example.com\r\nobi,ada@example.com'),
+          },
+        ],
+      },
+    });
+    expect(await screen.findByText(/1 verified · 0 duplicates · 1 unresolved/)).toBeVisible();
+    expect(screen.getByRole("alert")).toHaveTextContent("ada@example.com / obi");
   });
 });

@@ -2021,8 +2021,9 @@ const giveawayBase = adminPaths.core;
 
 route("POST", `${giveawayBase}/giveaways/recipients/search`, (req) => {
   const term = text(req.body.search).trim().toLowerCase();
-  if (term.length < 2 || term.length > 100) {
-    return json({ message: "Search must contain between 2 and 100 characters" }, 400);
+  const exact = Array.isArray(req.body.identifiers) ? new Set(req.body.identifiers) : null;
+  if (!exact && (term.length < 2 || term.length > 254)) {
+    return json({ message: "Search must contain between 2 and 254 characters" }, 400);
   }
   const lockedUserIds = new Set(
     giveawayCampaigns
@@ -2036,11 +2037,13 @@ route("POST", `${giveawayBase}/giveaways/recipients/search`, (req) => {
         !user.isBlocked &&
         !user.isSuspended &&
         !lockedUserIds.has(user.id) &&
-        [user.firstName, user.lastName, user.userName, user.email].some((value) =>
-          value.toLowerCase().includes(term),
-        ),
+        (exact
+          ? [user.userName, user.email].some((value) => exact.has(value.toLowerCase()))
+          : [user.firstName, user.lastName, user.userName, user.email].some((value) =>
+              value.toLowerCase().includes(term),
+            )),
     )
-    .slice(0, 20)
+    .slice(0, exact ? undefined : 20)
     .map(({ id, firstName, lastName, userName, email }) => ({
       userId: id,
       firstName,
@@ -2111,9 +2114,9 @@ route("POST", `${giveawayBase}/giveaways`, (req) => {
         userName: user.userName,
         reference: `FLP-GIVE-${crypto.randomUUID()}`,
         amountNaira: amountPerUser,
-        status: "LOCKED",
+        status: "UNLOCKED",
         createdAt,
-        unlockedAt: null,
+        unlockedAt: createdAt,
       };
     }),
   };
