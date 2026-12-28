@@ -144,11 +144,15 @@ export const PERMISSION_INFO: Record<AdminPermission, PermissionInfo> = {
 };
 
 export const ROLE_INFO: Record<AdminRole, { label: string; description: string }> = {
-  admin: { label: "Admin", description: "Staff account limited to its assigned permissions." },
+  admin: {
+    label: "Admin",
+    description:
+      "Privileged access that bypasses assigned permission limits. Only one account may hold this role.",
+  },
   executive: {
     label: "Executive",
     description:
-      "Staff account limited to its assigned permissions. No extra API privileges today.",
+      "Built-in access to customer, transaction, KYC, support and compliance review, plus assigned permissions.",
   },
   superAdmin: {
     label: "Super admin",
@@ -159,6 +163,7 @@ export const ROLE_INFO: Record<AdminRole, { label: string; description: string }
 export interface AdminPrincipal {
   role: AdminRole;
   permissions: readonly string[];
+  canWithdraw?: boolean;
 }
 
 export function isSuperAdmin(admin: AdminPrincipal | null | undefined): boolean {
@@ -167,18 +172,38 @@ export function isSuperAdmin(admin: AdminPrincipal | null | undefined): boolean 
   return role === "superadmin" || role === "super_admin";
 }
 
-/** Same rule as the API's hasPermission: super admins bypass the permission list. */
+export function isAdminOrSuperAdmin(admin: AdminPrincipal | null | undefined): boolean {
+  return admin?.role === "admin" || isSuperAdmin(admin);
+}
+
+const EXECUTIVE_BUILTIN_PERMISSIONS: readonly AdminPermission[] = [
+  "kyc.review",
+  "transactions.reverse",
+  "transactions.view",
+  "users.view",
+  "users.manage",
+  "support.reply",
+  "compliance.review",
+];
+
+/** Mirrors the API's privileged-role and Executive permission rules. */
 export function hasPermission(
   admin: AdminPrincipal | null | undefined,
   permission: AdminPermission,
 ): boolean {
   if (!admin) return false;
-  return isSuperAdmin(admin) || admin.permissions.includes(permission);
+  if (permission === "wallets.withdraw" && admin.canWithdraw === false) return false;
+  return (
+    isAdminOrSuperAdmin(admin) ||
+    (admin.role === "executive" && EXECUTIVE_BUILTIN_PERMISSIONS.includes(permission)) ||
+    admin.permissions.includes(permission)
+  );
 }
 
 /** Access requirement for a screen or action. */
 export type AccessRule =
   | { superAdmin: true }
+  | { anyRole: readonly AdminRole[] }
   | { permission: AdminPermission }
   /** At least one of the permissions. */
   | { anyPermission: readonly AdminPermission[] }
@@ -188,6 +213,11 @@ export function canAccess(admin: AdminPrincipal | null | undefined, rule: Access
   if (!admin) return false;
   if (rule === "authenticated") return true;
   if ("superAdmin" in rule) return isSuperAdmin(admin);
+  if ("anyRole" in rule) {
+    return rule.anyRole.some((role) =>
+      role === "superAdmin" ? isSuperAdmin(admin) : admin.role === role,
+    );
+  }
   if ("anyPermission" in rule) return rule.anyPermission.some((p) => hasPermission(admin, p));
   return hasPermission(admin, rule.permission);
 }

@@ -17,9 +17,9 @@ Operations console for the FlurryPay platform. Administrators use it to monitor 
 - **Operations:** Transactions (list, filters, quick view, full page, server export), Reversals (super admin), KYC review (paged queue, documents, approve or reject).
 - **Risk & compliance:** Compliance (alerts, customer risk profiles, suspicious activity report register), Risk (cases, evidence requests, holds).
 - **Finance:** Treasury (settlement coverage, payout accounts, earnings), Rates (USD rates, markups, swap fee).
-- **Growth:** Leaderboards and giveaway history are available to all admins; only Super Admins can create and issue giveaways.
+- **Growth:** Leaderboards and giveaway history are available to all admins; Admin and Super Admin can create and issue giveaways.
 - **Customers:** Users (paged search, bulk suspend and freeze, detail with KYC, wallets, transactions, activity, audit history, account controls, statements, holds).
-- **Governance:** Audit log (date and target filters, before/after changes, export), Administrators (invite, custom roles, sessions, invitations, suspend, remove).
+- **Governance:** Audit log (date and target filters, before/after changes, export), Administrators (Admin and Super Admin can view the directory; only Super Admin can invite, manage, or remove staff).
 - **Account:** Security (2FA, recovery codes, transaction PIN, session).
 
 ⌘K search across customers, wallet addresses, references and administrators, keyboard navigation, a help centre and a first-run tour are available throughout.

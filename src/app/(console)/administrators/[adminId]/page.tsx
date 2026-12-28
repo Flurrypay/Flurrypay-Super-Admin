@@ -8,7 +8,7 @@ export const metadata: Metadata = { title: "Administrator" };
 export default async function Page({ params }: PageProps<"/administrators/[adminId]">) {
   const { adminId } = await params;
   return (
-    <AccessGuard rule={{ superAdmin: true }}>
+    <AccessGuard rule={{ anyRole: ["admin", "superAdmin"] }}>
       <AdministratorDetailPage adminId={adminId} />
     </AccessGuard>
   );

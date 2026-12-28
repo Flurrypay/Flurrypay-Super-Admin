@@ -3,12 +3,11 @@ import { localeConfig } from "@/config/locale";
 /**
  * Display formatting for amounts as the API delivers them: decimal strings
  * (Postgres `decimal` without a transformer) or JS numbers (with one).
- * Values are never used in arithmetic here. Intl formats the decimal string
- * exactly, and fraction digits are never capped below what the column
- * stores, so nothing is silently rounded.
+ * Values are never used in arithmetic here. NGN is displayed at kobo precision
+ * (up to two fractional digits); asset amounts retain their stored precision.
  */
 
-/** Maximum scale stored by the API's amount columns (`decimal(20,8)`). */
+/** Maximum scale stored by the API's asset amount columns (`decimal(20,8)`). */
 const MAX_FRACTION_DIGITS = 8;
 
 const NUMERIC_PATTERN = /^-?\d+(\.\d+)?(e[-+]?\d+)?$/i;
@@ -60,7 +59,7 @@ export function formatAmount(
       currency: code,
       currencyDisplay: "narrowSymbol",
       minimumFractionDigits: code === "NGN" ? 0 : 2,
-      maximumFractionDigits: MAX_FRACTION_DIGITS,
+      maximumFractionDigits: code === "NGN" ? 2 : MAX_FRACTION_DIGITS,
       signDisplay,
     }).format(decimal);
   }

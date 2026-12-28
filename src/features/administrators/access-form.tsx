@@ -59,14 +59,16 @@ export function AccessForm({
     queryKey: administratorsQueryKey,
     queryFn: ({ signal }) => fetchAdministrators(signal),
   });
+  const existingAdminRole =
+    admins.data?.some((admin) => admin.id !== adminId && admin.role === "admin") ?? false;
   const customRole = roles.data?.find((r) => r.id === value.customRoleId);
 
   const allGrantable = grantable(ADMIN_PERMISSIONS);
   const existingFullAccessAdmin = admins.data?.find(
     (a) =>
       a.id !== adminId &&
-      a.role !== "superAdmin" &&
-      allGrantable.every((p) => a.permissions.includes(p)),
+      (a.role === "admin" ||
+        (a.role !== "superAdmin" && allGrantable.every((p) => a.permissions.includes(p)))),
   );
   const isSelectedAll = allGrantable.every((p) => value.permissions.includes(p));
 
@@ -94,7 +96,13 @@ export function AccessForm({
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              {ADMIN_ROLES.filter((r) => r !== "superAdmin").map((role) => (
+              {ADMIN_ROLES.filter(
+                (r) =>
+                  r !== "superAdmin" &&
+                  (r !== "admin" ||
+                    !existingAdminRole ||
+                    Boolean(adminId && value.role === "admin")),
+              ).map((role) => (
                 <SelectItem key={role} value={role}>
                   {ROLE_INFO[role].label}
                 </SelectItem>
@@ -115,6 +123,13 @@ export function AccessForm({
           <AlertDescription className="text-foreground">
             Super admins have every permission, including managing administrators and withdrawing
             company funds. Keep this role to as few people as possible.
+          </AlertDescription>
+        </Alert>
+      ) : value.role === "admin" ? (
+        <Alert tone="neutral">
+          <AlertDescription>
+            The Admin role is a privileged, single-account role. Assigned permissions do not limit
+            access for this account.
           </AlertDescription>
         </Alert>
       ) : (

@@ -8,7 +8,7 @@ export const metadata: Metadata = { title: "Administrators" };
 
 export default function AdministratorsPage() {
   return (
-    <AccessGuard rule={{ superAdmin: true }}>
+    <AccessGuard rule={{ anyRole: ["admin", "superAdmin"] }}>
       <PageHeader
         title="Administrators"
         description="Who can access this console, with which role and permissions."

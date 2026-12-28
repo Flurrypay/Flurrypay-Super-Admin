@@ -163,13 +163,20 @@ export function AdministratorsView() {
           isFetching={result.isFetching}
           onRefresh={() => void result.refetch()}
         />
-        <Button asChild variant="outline" size="sm">
-          <Link href="/administrators/roles">
-            <ShieldCheckIcon aria-hidden />
-            Roles
-          </Link>
-        </Button>
-        {isSuperAdmin(me) && <InviteDialog />}
+        {isSuperAdmin(me) && (
+          <Button asChild variant="outline" size="sm">
+            <Link href="/administrators/roles">
+              <ShieldCheckIcon aria-hidden />
+              Roles
+            </Link>
+          </Button>
+        )}
+        {isSuperAdmin(me) && (
+          <InviteDialog
+            adminRoleTaken={rows.some((admin) => admin.role === "admin")}
+            disabled={result.isPending || result.isError}
+          />
+        )}
       </div>
       <DataTable
         label="Administrators"

@@ -56,10 +56,18 @@ const INITIAL_ACCESS: AccessValue = { role: "admin", permissions: [], customRole
  * temporary password, emails it, and forces a password change, 2FA and phone
  * setup on first sign-in.
  */
-export function InviteDialog() {
+export function InviteDialog({
+  adminRoleTaken,
+  disabled = false,
+}: {
+  adminRoleTaken: boolean;
+  disabled?: boolean;
+}) {
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
-  const [access, setAccess] = useState<AccessValue>(INITIAL_ACCESS);
+  const [access, setAccess] = useState<AccessValue>(() =>
+    adminRoleTaken ? { ...INITIAL_ACCESS, role: "executive" } : INITIAL_ACCESS,
+  );
   const [error, setError] = useState<string | null>(null);
   const form = useForm<Values, unknown, z.output<typeof schema>>({
     resolver: zodResolver(schema),
@@ -105,13 +113,13 @@ export function InviteDialog() {
         setOpen(next);
         if (next) {
           form.reset();
-          setAccess(INITIAL_ACCESS);
+          setAccess(adminRoleTaken ? { ...INITIAL_ACCESS, role: "executive" } : INITIAL_ACCESS);
           setError(null);
         }
       }}
     >
       <DialogTrigger asChild>
-        <Button size="sm">
+        <Button size="sm" disabled={disabled}>
           <UserPlusIcon aria-hidden />
           Invite administrator
         </Button>
@@ -176,8 +184,8 @@ export function InviteDialog() {
             <Alert tone="neutral">
               <ShieldCheckIcon aria-hidden />
               <AlertDescription>
-                The temporary password does not expire and invitations cannot be revoked separately:
-                remove the account if it should no longer be used.
+                The temporary password expires after 7 days. Pending invitations can be revoked
+                before they are accepted.
               </AlertDescription>
             </Alert>
 

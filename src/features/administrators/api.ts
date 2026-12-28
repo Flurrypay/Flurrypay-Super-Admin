@@ -7,7 +7,7 @@ import { nullableString, timestamp } from "@/lib/api/schema-helpers";
 
 const base = adminPaths.core;
 
-/** Admin account as listed by `GET /all` (super admin only). Secrets are removed by the API. */
+/** Admin account as listed by `GET /all` for Admin and Super Admin viewers. Secrets are removed by the API. */
 export const adminAccountSchema = z.object({
   id: z.string(),
   email: z.string(),

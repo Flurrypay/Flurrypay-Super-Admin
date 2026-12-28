@@ -13,7 +13,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useAdmin } from "@/features/auth/admin-context";
-import { isSuperAdmin } from "@/features/auth/permissions";
+import { isAdminOrSuperAdmin } from "@/features/auth/permissions";
 import { AppError } from "@/lib/api/errors";
 
 import type { GiveawayCampaignRecipient, GiveawayRecipient } from "./api";
@@ -33,7 +33,7 @@ function recipientStatus(recipient: GiveawayCampaignRecipient) {
 }
 
 export function GiveawaysView() {
-  const canIssueCampaigns = isSuperAdmin(useAdmin());
+  const canIssueCampaigns = isAdminOrSuperAdmin(useAdmin());
   const queryClient = useQueryClient();
   const [search, setSearch] = useState("");
   const [submittedSearch, setSubmittedSearch] = useState("");
@@ -336,7 +336,7 @@ export function GiveawaysView() {
 
             <div className="grid gap-4 border-t pt-4 sm:grid-cols-3">
               <div className="grid content-start gap-2">
-                <Label htmlFor="giveaway-password">Super Admin password</Label>
+                <Label htmlFor="giveaway-password">Your admin password</Label>
                 <Input
                   id="giveaway-password"
                   type="password"
@@ -393,7 +393,8 @@ export function GiveawaysView() {
         </section>
       ) : (
         <p className="rounded-lg border bg-card p-5 text-sm text-muted-foreground" role="status">
-          Giveaway history is read-only. Only Super Admins can create or issue reward credits.
+          Giveaway history is read-only. Admins and the Super Admin can create or issue reward
+          credits.
         </p>
       )}
 

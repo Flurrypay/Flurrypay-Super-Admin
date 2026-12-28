@@ -8,7 +8,8 @@ describe("formatAmount", () => {
   it("omits redundant kobo while preserving meaningful naira precision", () => {
     expect(formatAmount("1500.00", "NGN", { locale: "en-NG" })).toBe("₦1,500");
     expect(formatAmount("1500.5", "NGN", { locale: "en-NG" })).toBe("₦1,500.5");
-    expect(formatAmount("0.12345678", "NGN", { locale: "en-NG" })).toBe("₦0.12345678");
+    expect(formatAmount("1500.56789", "NGN", { locale: "en-NG" })).toBe("₦1,500.57");
+    expect(formatAmount("0.12345678", "NGN", { locale: "en-NG" })).toBe("₦0.12");
   });
 
   it("formats crypto with its ticker and full 8-decimal scale", () => {

@@ -34,15 +34,15 @@ describe("giveaway access", () => {
     giveawayApi.fetchGiveawayHistory.mockResolvedValue({ rows: [], total: 0 });
   });
 
-  it.each(["admin", "executive"])(
-    "shows giveaway history without creation controls to %s admins",
+  it.each(["executive", "support"])(
+    "shows giveaway history without creation controls to %s staff",
     async (role) => {
       renderAs(role);
 
       expect(screen.getByRole("heading", { name: "Giveaway history" })).toBeInTheDocument();
       expect(screen.queryByRole("heading", { name: "Create a giveaway" })).not.toBeInTheDocument();
       expect(screen.getByRole("status")).toHaveTextContent(
-        "Only Super Admins can create or issue reward credits.",
+        "Admins and the Super Admin can create or issue reward credits.",
       );
       await waitFor(() => {
         expect(giveawayApi.fetchGiveawayHistory).toHaveBeenCalledOnce();
@@ -52,10 +52,16 @@ describe("giveaway access", () => {
     },
   );
 
-  it("keeps the creation form available to Super Admins", () => {
-    renderAs("superAdmin");
+  it.each(["admin", "superAdmin"])("shows creation controls to %s accounts", (role) => {
+    renderAs(role);
 
     expect(screen.getByRole("heading", { name: "Create a giveaway" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Giveaway history" })).toBeInTheDocument();
+  });
+
+  it("keeps creation hidden from executives", () => {
+    renderAs("executive");
+
+    expect(screen.queryByRole("heading", { name: "Create a giveaway" })).not.toBeInTheDocument();
   });
 });
