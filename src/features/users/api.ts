@@ -26,6 +26,8 @@ const userBase = {
   isSuspended: z.boolean().catch(false),
   outboundRestricted: z.boolean().catch(false),
   allowThirdPartyDeposits: z.boolean().catch(false),
+  marketingEmailsUnsubscribed: z.boolean().catch(false),
+  marketingUnsubscribedAt: timestamp,
   loginLockedUntil: timestamp,
   pinLockedUntil: timestamp,
   loginAttempts: z.number().catch(0),
@@ -548,6 +550,25 @@ export function setUserThirdPartyDeposits(
         success: z.boolean(),
         message: z.string(),
         allowThirdPartyDeposits: z.boolean(),
+      }),
+    },
+  );
+}
+
+export function setUserMarketingEmails(
+  userId: string,
+  marketingEmailsUnsubscribed: boolean,
+  reason?: string,
+) {
+  return adminApi.post(
+    `${adminPaths.core}/users/${encodeURIComponent(userId)}/marketing-emails`,
+    { marketingEmailsUnsubscribed, reason },
+    {
+      schema: z.object({
+        success: z.boolean(),
+        message: z.string(),
+        marketingEmailsUnsubscribed: z.boolean(),
+        marketingUnsubscribedAt: timestamp,
       }),
     },
   );

@@ -1,14 +1,18 @@
 "use client";
 
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
+import { toast } from "sonner";
 
 import { DetailList, DetailSection } from "@/components/detail/detail-list";
 import { Amount } from "@/components/format/amount";
 import { DateTime } from "@/components/format/date-time";
 import { Identifier } from "@/components/format/identifier";
 import { Badge } from "@/components/ui/badge";
+import { Switch } from "@/components/ui/switch";
+import { useHasPermission } from "@/features/auth/admin-context";
 
-import type { UserDetail } from "./api";
+import { setUserMarketingEmails, type UserDetail } from "./api";
 import { UpdateDobDialog } from "./update-dob-dialog";
 
 function Check({ value, label }: { value: boolean; label: string }) {
@@ -24,6 +28,19 @@ function lockedUntil(value: string | null): string | null {
 }
 
 export function UserOverview({ user }: { user: UserDetail }) {
+  const canManageUsers = useHasPermission("users.manage");
+  const queryClient = useQueryClient();
+  const marketingToggle = useMutation({
+    mutationFn: (unsubscribed: boolean) => setUserMarketingEmails(user.id, unsubscribed),
+    onSuccess: async (res) => {
+      toast.success(res.message);
+      await queryClient.invalidateQueries({ queryKey: ["users"] });
+      await queryClient.invalidateQueries({ queryKey: ["user", user.id] });
+    },
+    onError: (err: unknown) => {
+      toast.error(err instanceof Error ? err.message : "Could not update email preferences.");
+    },
+  });
   const loginLock = user.loginLockedUntil;
   const pinLock = lockedUntil(user.pinLockedUntil);
   const referrerName =
@@ -306,6 +323,34 @@ export function UserOverview({ user }: { user: UserDetail }) {
                 <Badge tone="warning">Allowed (Any account)</Badge>
               ) : (
                 <Badge tone="neutral">Restricted (Name match only)</Badge>
+              ),
+            },
+            {
+              label: "Newsletter & promos",
+              value: (
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <Badge tone={user.marketingEmailsUnsubscribed ? "neutral" : "success"}>
+                    {user.marketingEmailsUnsubscribed ? "Unsubscribed" : "Subscribed"}
+                  </Badge>
+                  {canManageUsers && (
+                    <label className="inline-flex cursor-pointer items-center gap-2 text-xs text-muted-foreground">
+                      <Switch
+                        checked={!user.marketingEmailsUnsubscribed}
+                        disabled={marketingToggle.isPending}
+                        aria-label="Receive promotional and newsletter emails"
+                        onCheckedChange={(checked) => {
+                          marketingToggle.mutate(!checked);
+                        }}
+                      />
+                      <span>{user.marketingEmailsUnsubscribed ? "Off" : "On"}</span>
+                    </label>
+                  )}
+                  {user.marketingEmailsUnsubscribed && user.marketingUnsubscribedAt && (
+                    <span className="text-xs text-muted-foreground">
+                      since <DateTime value={user.marketingUnsubscribedAt} format="date" />
+                    </span>
+                  )}
+                </div>
               ),
             },
             {
